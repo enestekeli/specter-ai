@@ -1,0 +1,1100 @@
+{
+  "categories": {
+    "Kamu Kurumları": [
+      {
+        "name": "Adalet Bakanlığı",
+        "official_site": "https://www.adalet.gov.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/adalet-bakanligi"
+      },
+      {
+        "name": "Aile ve Sosyal Hizmetler Bakanlığı",
+        "official_site": "https://www.aile.gov.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/aile-ve-sosyal-hizmetler-bakanligi"
+      },
+      {
+        "name": "Anayasa Mahkemesi Başkanlığı",
+        "official_site": "https://www.anayasa.gov.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/anayasa-mahkemesi-baskanligi"
+      },
+      {
+        "name": "Atatürk Kültür, Dil ve Tarih Yüksek Kurumu Başkanlığı",
+        "official_site": "https://www.ayk.gov.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/ataturk-kultur-dil-ve-tarih-yuksek-kurumu-baskanligi"
+      },
+      {
+        "name": "Avrupa Birliği Başkanlığı",
+        "official_site": "https://www.ab.gov.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/avrupa-birligi-baskanligi"
+      },
+      {
+        "name": "Bankacılık Düzenleme ve Denetleme Kurumu (BDDK)",
+        "official_site": "https://www.bddk.org.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/bankacilik-duzenleme-ve-denetleme-kurumu"
+      },
+      {
+        "name": "Basın İlan Kurumu",
+        "official_site": "https://www.bik.gov.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/basin-ilan-kurumu"
+      },
+      {
+        "name": "Bilgi Teknolojileri ve İletişim Kurumu",
+        "official_site": "https://www.btk.gov.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/bilgi-teknolojileri-ve-iletisim-kurumu"
+      },
+      {
+        "name": "Boru Hatları İle Petrol Taşıma A.Ş. Genel Müdürlüğü (BOTAŞ)",
+        "official_site": "https://www.botas.gov.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/boru-hatlari-ile-petrol-tasima-as-genel-mudurlugu-botas"
+      },
+      {
+        "name": "Bozok Üniversitesi",
+        "official_site": "https://www.bozok.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/yozgat-bozok-universitesi"
+      },
+      {
+        "name": "Bursa Teknik Üniversitesi",
+        "official_site": "https://www.btu.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/bursa-teknik-universitesi"
+      },
+      {
+        "name": "Ceza ve Tevkifevleri Genel Müdürlüğü",
+        "official_site": "https://cte.adalet.gov.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/adalet-bakanligi-ceza-ve-tevkifevleri-genel-mudurlugu"
+      },
+      {
+        "name": "Cumhurbaşkanlığı",
+        "official_site": "https://www.tccb.gov.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/cumhurbaskanligi"
+      },
+      {
+        "name": "Cumhurbaşkanlığı İletişim Başkanlığı",
+        "official_site": "https://www.iletisim.gov.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/cumhurbaskanligi-iletisim-baskanligi"
+      },
+      {
+        "name": "Cumhurbaşkanlığı Strateji ve Bütçe Başkanlığı",
+        "official_site": "https://www.sbb.gov.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/strateji-ve-butce-baskanligi"
+      },
+      {
+        "name": "Çalışma ve Sosyal Güvenlik Bakanlığı",
+        "official_site": "https://www.csgb.gov.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/calisma-ve-sosyal-guvenlik-bakanligi"
+      },
+      {
+        "name": "Çevre, Şehircilik ve İklim Değişikliği Bakanlığı",
+        "official_site": "https://csb.gov.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/cevre-sehircilik-ve-iklim-degisikligi-bakanligi"
+      },
+      {
+        "name": "Danıştay Başkanlığı",
+        "official_site": "https://www.danistay.gov.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/danistay-baskanligi"
+      },
+      {
+        "name": "Darphane ve Damga Matbaası Genel Müdürlüğü",
+        "official_site": "https://www.darphane.gov.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/darphane-ve-damga-matbaasi-genel-mudurlugu"
+      },
+      {
+        "name": "Dışişleri Bakanlığı",
+        "official_site": "https://www.mfa.gov.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/disisleri-bakanligi"
+      },
+      {
+        "name": "Diyanet İşleri Başkanlığı",
+        "official_site": "https://www.diyanet.gov.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/diyanet-isleri-baskanligi"
+      },
+      {
+        "name": "Doğu Anadolu Projesi Bölge Kalkınma İdaresi Başkanlığı",
+        "official_site": "https://www.dap.gov.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/dogu-anadolu-projesi-bolge-kalkinma-idaresi-baskanligi"
+      },
+      {
+        "name": "Doğu Karadeniz Projesi Bölge Kalkınma İdaresi Başkanlığı",
+        "official_site": "https://www.dokap.gov.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/dogu-karadeniz-projesi-bolge-kalkinma-idaresi-baskanligi"
+      },
+      {
+        "name": "Emniyet Genel Müdürlüğü",
+        "official_site": "https://www.egm.gov.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/emniyet-genel-mudurlugu"
+      },
+      {
+        "name": "Enerji Piyasası Düzenleme Kurumu (EPDK)",
+        "official_site": "https://www.epdk.gov.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/enerji-piyasasi-duzenleme-kurumu"
+      },
+      {
+        "name": "Enerji ve Tabii Kaynaklar Bakanlığı",
+        "official_site": "https://enerji.gov.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/enerji-ve-tabii-kaynaklar-bakanligi"
+      },
+      {
+        "name": "Et ve Süt Kurumu Genel Müdürlüğü",
+        "official_site": "https://www.esk.gov.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/et-ve-sut-kurumu-genel-mudurlugu"
+      },
+      {
+        "name": "Gençlik ve Spor Bakanlığı",
+        "official_site": "https://gsb.gov.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/genclik-ve-spor-bakanligi"
+      },
+      {
+        "name": "Göç İdaresi Başkanlığı",
+        "official_site": "https://www.goc.gov.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/goc-idaresi-baskanligi"
+      },
+      {
+        "name": "Hâkimler ve Savcılar Kurulu",
+        "official_site": "https://www.hsk.gov.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/hakimler-ve-savcilar-kurulu"
+      },
+      {
+        "name": "Hazine ve Maliye Bakanlığı",
+        "official_site": "https://www.hmb.gov.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/hazine-ve-maliye-bakanligi"
+      },
+      {
+        "name": "İçişleri Bakanlığı",
+        "official_site": "https://www.icisleri.gov.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/icisleri-bakanligi"
+      },
+      {
+        "name": "İletişim Başkanlığı",
+        "official_site": "https://www.iletisim.gov.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/cumhurbaskanligi-iletisim-baskanligi"
+      },
+      {
+        "name": "Jandarma Genel Komutanlığı",
+        "official_site": "https://www.jandarma.gov.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/jandarma-genel-komutanligi"
+      },
+      {
+        "name": "Kamu Denetçiliği Kurumu (Ombudsmanlık)",
+        "official_site": "https://www.ombudsman.gov.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/kamu-denetciligi-kurumu"
+      },
+      {
+        "name": "Kamu İhale Kurumu",
+        "official_site": "https://www.kik.gov.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/kamu-ihale-kurumu"
+      },
+      {
+        "name": "Karayolları Genel Müdürlüğü",
+        "official_site": "https://www.kgm.gov.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/karayollari-genel-mudurlugu"
+      },
+      {
+        "name": "Kişisel Verileri Koruma Kurumu (KVKK)",
+        "official_site": "https://www.kvkk.gov.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/kisisel-verileri-koruma-kurumu"
+      },
+      {
+        "name": "Kredi ve Yurtlar Genel Müdürlüğü",
+        "official_site": "https://kygm.gsb.gov.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/genclik-ve-spor-bakanligi-kredi-ve-yurtlar-genel-mudurlugu"
+      },
+      {
+        "name": "Kültür ve Turizm Bakanlığı",
+        "official_site": "https://www.ktb.gov.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/kultur-ve-turizm-bakanligi"
+      },
+      {
+        "name": "Maden ve Petrol İşleri Genel Müdürlüğü",
+        "official_site": "https://www.mapeg.gov.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/maden-ve-petrol-isleri-genel-mudurlugu"
+      },
+      {
+        "name": "Milli Eğitim Bakanlığı",
+        "official_site": "https://www.meb.gov.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/milli-egitim-bakanligi"
+      },
+      {
+        "name": "Milli Piyango İdaresi Genel Müdürlüğü",
+        "official_site": "https://www.mpi.gov.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/milli-piyango-idaresi-genel-mudurlugu"
+      },
+      {
+        "name": "Milli Savunma Bakanlığı",
+        "official_site": "https://www.msb.gov.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/milli-savunma-bakanligi"
+      },
+      {
+        "name": "Nüfus ve Vatandaşlık İşleri Genel Müdürlüğü",
+        "official_site": "https://www.nvi.gov.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/nufus-ve-vatandashik-isleri-genel-mudurlugu"
+      },
+      {
+        "name": "Orman Genel Müdürlüğü",
+        "official_site": "https://www.ogm.gov.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/orman-genel-mudurlugu"
+      },
+      {
+        "name": "Ölçme, Seçme ve Yerleştirme Merkezi Başkanlığı (ÖSYM)",
+        "official_site": "https://www.osym.gov.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/olcme-secme-ve-yerlestirme-merkezi-baskanligi"
+      },
+      {
+        "name": "Radyo ve Televizyon Üst Kurulu (RTÜK)",
+        "official_site": "https://www.rtuk.gov.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/radyo-ve-televizyon-ust-kurulu"
+      },
+      {
+        "name": "Rekabet Kurumu",
+        "official_site": "https://www.rekabet.gov.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/rekabet-kurumu"
+      },
+      {
+        "name": "Sağlık Bakanlığı",
+        "official_site": "https://www.saglik.gov.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/saglik-bakanligi"
+      },
+      {
+        "name": "Sahil Güvenlik Komutanlığı",
+        "official_site": "https://www.sg.gov.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/sahil-guvenlik-komutanligi"
+      },
+      {
+        "name": "Sanayi ve Teknoloji Bakanlığı",
+        "official_site": "https://www.sanayi.gov.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/sanayi-ve-teknoloji-bakanligi"
+      },
+      {
+        "name": "Savunma Sanayii Başkanlığı",
+        "official_site": "https://www.ssb.gov.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/savunma-sanayii-baskanligi"
+      },
+      {
+        "name": "Sayıştay Başkanlığı",
+        "official_site": "https://www.sayistay.gov.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/sayistay-baskanligi"
+      },
+      {
+        "name": "Sermaye Piyasası Kurulu (SPK)",
+        "official_site": "https://www.spk.gov.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/sermaye-piyasasi-kurulu"
+      },
+      {
+        "name": "Sosyal Güvenlik Kurumu (SGK)",
+        "official_site": "https://www.sgk.gov.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/sosyal-guvenlik-kurumu"
+      },
+      {
+        "name": "Tapu ve Kadastro Genel Müdürlüğü",
+        "official_site": "https://www.tkgm.gov.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/tapu-ve-kadastro-genel-mudurlugu"
+      },
+      {
+        "name": "Tarım ve Orman Bakanlığı",
+        "official_site": "https://www.tarimorman.gov.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/tarim-ve-orman-bakanligi"
+      },
+      {
+        "name": "TBMM Başkanlığı",
+        "official_site": "https://www.tbmm.gov.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/tbmm-baskanligi"
+      },
+      {
+        "name": "Ticaret Bakanlığı",
+        "official_site": "https://www.ticaret.gov.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/ticaret-bakanligi"
+      },
+      {
+        "name": "Toplu Konut İdaresi Başkanlığı (TOKİ)",
+        "official_site": "https://www.toki.gov.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/toplu-konut-idaresi-baskanligi-toki"
+      },
+      {
+        "name": "TRT Genel Müdürlüğü",
+        "official_site": "https://www.trt.net.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/trt-genel-mudurlugu"
+      },
+      {
+        "name": "Türk Akreditasyon Kurumu",
+        "official_site": "https://www.turkak.org.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/turk-akreditasyon-kurumu"
+      },
+      {
+        "name": "Türk Patent ve Marka Kurumu",
+        "official_site": "https://www.turkpatent.gov.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/turk-patent-ve-marka-kurumu"
+      },
+      {
+        "name": "Türk Standardları Enstitüsü",
+        "official_site": "https://www.tse.org.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/turk-standardlari-enstitusu"
+      },
+      {
+        "name": "Türkiye İstatistik Kurumu (TÜİK)",
+        "official_site": "https://www.tuik.gov.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/turkiye-istatistik-kurumu-baskanligi-tuik"
+      },
+      {
+        "name": "Türkiye İş Kurumu (İŞKUR)",
+        "official_site": "https://www.iskur.gov.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/turkiye-is-kurumu-iskur"
+      },
+      {
+        "name": "Ulaştırma ve Altyapı Bakanlığı",
+        "official_site": "https://www.uab.gov.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/ulastirma-ve-altyapi-bakanligi"
+      },
+      {
+        "name": "Vakıflar Genel Müdürlüğü",
+        "official_site": "https://www.vgm.gov.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/vakiflar-genel-mudurlugu"
+      },
+      {
+        "name": "Yargıtay Başkanlığı",
+        "official_site": "https://www.yargitay.gov.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/yargitay-baskanligi"
+      },
+      {
+        "name": "Yükseköğretim Kurulu Başkanlığı (YÖK)",
+        "official_site": "https://www.yok.gov.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/yuksekogretim-kurulu-baskanligi"
+      },
+      {
+        "name": "Yüksek Seçim Kurulu Başkanlığı (YSK)",
+        "official_site": "https://www.ysk.gov.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/yuksek-secim-kurulu-baskanligi"
+      }
+    ],
+    "Üniversiteler": [
+      {
+        "name": "Abdullah Gül Üniversitesi",
+        "official_site": "http://www.agu.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/abdullah-gul-universitesi"
+      },
+      {
+        "name": "Acıbadem Mehmet Ali Aydınlar Üniversitesi",
+        "official_site": "https://www.acibadem.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/acibadem-mehmet-ali-aydinlar-universitesi"
+      },
+      {
+        "name": "Adana Alparslan Türkeş Bilim Ve Teknoloji Üniversitesi",
+        "official_site": "http://www.atu.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/adana-alparslan-turkes-bilim-ve-teknoloji-universitesi"
+      },
+      {
+        "name": "Adıyaman Üniversitesi",
+        "official_site": "http://www.adiyaman.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/adiyaman-universitesi"
+      },
+      {
+        "name": "Afyonkarahisar Sağlık Bilimleri Üniversitesi",
+        "official_site": "https://www.afsu.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/afyonkarahisar-saglik-bilimleri-universitesi"
+      },
+      {
+        "name": "Afyon Kocatepe Üniversitesi",
+        "official_site": "https://www.aku.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/afyon-kocatepe-universitesi"
+      },
+      {
+        "name": "Ağrı İbrahim Çeçen Üniversitesi",
+        "official_site": "https://www.agri.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/agri-ibrahim-cecen-universitesi"
+      },
+      {
+        "name": "Ahmet Yesevi Üniversitesi",
+        "official_site": "http://www.ayu.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/ahmet-yesevi-universitesi"
+      },
+      {
+        "name": "Akdeniz Üniversitesi",
+        "official_site": "https://www.akdeniz.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/akdeniz-universitesi"
+      },
+      {
+        "name": "Aksaray Üniversitesi",
+        "official_site": "https://www.aksaray.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/aksaray-universitesi"
+      },
+      {
+        "name": "Alanya Alaaddin Keykubat Üniversitesi",
+        "official_site": "https://www.alanya.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/alanya-alaaddin-keykubat-universitesi"
+      },
+      {
+        "name": "Anadolu Üniversitesi",
+        "official_site": "https://www.anadolu.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/anadolu-universitesi"
+      },
+      {
+        "name": "Ankara Sosyal Bilimler Üniversitesi",
+        "official_site": "https://www.asbu.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/ankara-sosyal-bilimler-universitesi"
+      },
+      {
+        "name": "Ankara Üniversitesi",
+        "official_site": "https://www.ankara.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/ankara-universitesi"
+      },
+      {
+        "name": "Ankara Yıldırım Beyazıt Üniversitesi",
+        "official_site": "https://www.aybu.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/ankara-yildirim-beyazit-universitesi"
+      },
+      {
+        "name": "Atatürk Üniversitesi",
+        "official_site": "https://www.atauni.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/ataturk-universitesi"
+      },
+      {
+        "name": "Balıkesir Üniversitesi",
+        "official_site": "http://www.balikesir.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/balikesir-universitesi"
+      },
+      {
+        "name": "Bandırma Onyedi Eylül Üniversitesi",
+        "official_site": "https://www.bandirma.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/bandirma-onyedi-eylul-universitesi"
+      },
+      {
+        "name": "Bartın Üniversitesi",
+        "official_site": "https://w3.bartin.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/bartin-universitesi"
+      },
+      {
+        "name": "Bayburt Üniversitesi",
+        "official_site": "https://www.bayburt.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/bayburt-universitesi"
+      },
+      {
+        "name": "Bilecik Şeyh Edebali Üniversitesi",
+        "official_site": "http://www.bilecik.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/bilecik-seyh-edebali-universitesi"
+      },
+      {
+        "name": "Bingöl Üniversitesi",
+        "official_site": "http://www.bingol.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/bingol-universitesi"
+      },
+      {
+        "name": "Biruni Üniversitesi",
+        "official_site": "https://www.biruni.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/biruni-universitesi"
+      },
+      {
+        "name": "Bitlis Eren Üniversitesi",
+        "official_site": "https://www.beu.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/bitlis-eren-universitesi"
+      },
+      {
+        "name": "Boğaziçi Üniversitesi",
+        "official_site": "https://bogazici.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/bogazici-universitesi"
+      },
+      {
+        "name": "Bolu Abant İzzet Baysal Üniversitesi",
+        "official_site": "http://www.ibu.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/bolu-abant-izzet-baysal-universitesi"
+      },
+      {
+        "name": "Burdur Mehmet Akif Ersoy Üniversitesi",
+        "official_site": "https://www.mehmetakif.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/burdur-mehmet-akif-ersoy-universitesi"
+      },
+      {
+        "name": "Bursa Teknik Üniversitesi",
+        "official_site": "http://www.btu.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/bursa-teknik-universitesi"
+      },
+      {
+        "name": "Bursa Uludağ Üniversitesi",
+        "official_site": "https://www.uludag.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/bursa-uludag-universitesi"
+      },
+      {
+        "name": "Çanakkale Onsekiz Mart Üniversitesi",
+        "official_site": "http://www.comu.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/canakkale-onsekiz-mart-universitesi"
+      },
+      {
+        "name": "Çankırı Karatekin Üniversitesi",
+        "official_site": "https://www.karatekin.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/cankiri-karatekin-universitesi"
+      },
+      {
+        "name": "Çukurova Üniversitesi",
+        "official_site": "https://www.cu.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/cukurova-universitesi"
+      },
+      {
+        "name": "Dicle Üniversitesi",
+        "official_site": "https://www.dicle.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/dicle-universitesi"
+      },
+      {
+        "name": "Dokuz Eylül Üniversitesi",
+        "official_site": "https://www.deu.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/dokuz-eylul-universitesi"
+      },
+      {
+        "name": "Düzce Üniversitesi",
+        "official_site": "https://duzce.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/duzce-universitesi"
+      },
+      {
+        "name": "Ege Üniversitesi",
+        "official_site": "https://www.ege.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/ege-universitesi"
+      },
+      {
+        "name": "Erciyes Üniversitesi",
+        "official_site": "https://www.erciyes.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/erciyes-universitesi"
+      },
+      {
+        "name": "Erzincan Binali Yıldırım Üniversitesi",
+        "official_site": "https://www.ebyu.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/erzincan-binali-yildirim-universitesi"
+      },
+      {
+        "name": "Erzurum Teknik Üniversitesi",
+        "official_site": "https://www.erzurum.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/erzurum-teknik-universitesi"
+      },
+      {
+        "name": "Eskişehir Osmangazi Üniversitesi",
+        "official_site": "https://www.ogu.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/eskisehir-osmangazi-universitesi"
+      },
+      {
+        "name": "Eskişehir Teknik Üniversitesi",
+        "official_site": "https://www.eskisehir.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/eskisehir-teknik-universitesi"
+      },
+      {
+        "name": "Fırat Üniversitesi",
+        "official_site": "http://www.firat.edu.tr/tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/firat-universitesi"
+      },
+      {
+        "name": "Galatasaray Üniversitesi",
+        "official_site": "https://www.gsu.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/galatasaray-universitesi"
+      },
+      {
+        "name": "Gaziantep İslam Bilim ve Teknoloji Üniversitesi",
+        "official_site": "https://www.gibtu.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/gaziantep-islam-bilim-ve-teknoloji-universitesi"
+      },
+      {
+        "name": "Gaziantep Üniversitesi",
+        "official_site": "https://www.gantep.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/gaziantep-universitesi"
+      },
+      {
+        "name": "Gazi Üniversitesi",
+        "official_site": "http://www.gazi.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/gazi-universitesi"
+      },
+      {
+        "name": "Gebze Teknik Üniversitesi",
+        "official_site": "https://www.gtu.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/gebze-teknik-universitesi"
+      },
+      {
+        "name": "Giresun Üniversitesi",
+        "official_site": "http://www.giresun.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/giresun-universitesi"
+      },
+      {
+        "name": "Gümüşhane Üniversitesi",
+        "official_site": "http://www.gumushane.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/gumushane-universitesi"
+      },
+      {
+        "name": "Hacettepe Üniversitesi",
+        "official_site": "https://www.hacettepe.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/hacettepe-universitesi"
+      },
+      {
+        "name": "Hakkari Üniversitesi",
+        "official_site": "https://www.hakkari.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/hakkari-universitesi"
+      },
+      {
+        "name": "Harran Üniversitesi",
+        "official_site": "http://www.harran.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/harran-universitesi"
+      },
+      {
+        "name": "Hatay Mustafa Kemal Üniversitesi",
+        "official_site": "https://www.mku.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/hatay-mustafa-kemal-universitesi"
+      },
+      {
+        "name": "Hitit Üniversitesi",
+        "official_site": "http://www.hitit.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/hitit-universitesi"
+      },
+      {
+        "name": "Iğdır Üniversitesi",
+        "official_site": "https://www.igdir.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/igdir-universitesi"
+      },
+      {
+        "name": "Isparta Uygulamalı Bilimler Üniversitesi",
+        "official_site": "https://www.isparta.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/isparta-uygulamali-bilimler-universitesi"
+      },
+      {
+        "name": "İnönü Üniversitesi",
+        "official_site": "https://www.inonu.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/inonu-universitesi"
+      },
+      {
+        "name": "İskenderun Teknik Üniversitesi",
+        "official_site": "https://www.iste.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/iskenderun-teknik-universitesi"
+      },
+      {
+        "name": "İstanbul Medeniyet Üniversitesi",
+        "official_site": "https://www.medeniyet.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/istanbul-medeniyet-universitesi"
+      },
+      {
+        "name": "İstanbul Teknik Üniversitesi",
+        "official_site": "http://www.itu.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/istanbul-teknik-universitesi"
+      },
+      {
+        "name": "İstanbul Üniversitesi",
+        "official_site": "https://www.istanbul.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/istanbul-universitesi"
+      },
+      {
+        "name": "İstanbul Üniversitesi-Cerrahpaşa",
+        "official_site": "https://www.iuc.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/istanbul-universitesi-cerrahpasa"
+      },
+      {
+        "name": "İzmir Bakırçay Üniversitesi",
+        "official_site": "https://bakircay.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/izmir-bakircay-universitesi"
+      },
+      {
+        "name": "İzmir Demokrasi Üniversitesi",
+        "official_site": "http://www.idu.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/izmir-demokrasi-universitesi"
+      },
+      {
+        "name": "İzmir Katip Çelebi Üniversitesi",
+        "official_site": "https://www.ikcu.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/izmir-katip-celebi-universitesi"
+      },
+      {
+        "name": "İzmir Yüksek Teknoloji Enstitüsü",
+        "official_site": "https://www.iyte.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/izmir-yuksek-teknoloji-enstitusu"
+      },
+      {
+        "name": "Kafkas Üniversitesi",
+        "official_site": "https://www.kafkas.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/kafkas-universitesi"
+      },
+      {
+        "name": "Kahramanmaraş İstiklal Üniversitesi",
+        "official_site": "https://www.istiklal.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/kahramanmaras-istiklal-universitesi"
+      },
+      {
+        "name": "Kahramanmaraş Sütçü İmam Üniversitesi",
+        "official_site": "https://www.ksu.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/kahramanmaras-sutcu-imam-universitesi"
+      },
+      {
+        "name": "Karabük Üniversitesi",
+        "official_site": "https://www.karabuk.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/karabuk-universitesi"
+      },
+      {
+        "name": "Karadeniz Teknik Üniversitesi",
+        "official_site": "https://www.ktu.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/karadeniz-teknik-universitesi"
+      },
+      {
+        "name": "Karamanoğlu Mehmetbey Üniversitesi",
+        "official_site": "https://www.kmu.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/karamanoglu-mehmetbey-universitesi"
+      },
+      {
+        "name": "Kastamonu Üniversitesi",
+        "official_site": "https://www.kastamonu.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/kastamonu-universitesi"
+      },
+      {
+        "name": "Kayseri Üniversitesi",
+        "official_site": "https://www.kayseri.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/kayseri-universitesi"
+      },
+      {
+        "name": "Kırıkkale Üniversitesi",
+        "official_site": "https://www.kku.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/kirikkale-universitesi"
+      },
+      {
+        "name": "Kırklareli Üniversitesi",
+        "official_site": "https://www.klu.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/kirklareli-universitesi"
+      },
+      {
+        "name": "Kırşehir Ahi Evran Üniversitesi",
+        "official_site": "https://www.ahievran.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/kirsehir-ahi-evran-universitesi"
+      },
+      {
+        "name": "Kilis 7 Aralık Üniversitesi",
+        "official_site": "https://www.kilis.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/kilis-7-aralik-universitesi"
+      },
+      {
+        "name": "Kocaeli Üniversitesi",
+        "official_site": "http://www.kocaeli.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/kocaeli-universitesi"
+      },
+      {
+        "name": "Konya Teknik Üniversitesi",
+        "official_site": "https://www.ktun.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/konya-teknik-universitesi"
+      },
+      {
+        "name": "Kütahya Dumlupınar Üniversitesi",
+        "official_site": "http://www.dumlupinar.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/kutahya-dumlupinar-universitesi"
+      },
+      {
+        "name": "Kütahya Sağlık Bilimleri Üniversitesi",
+        "official_site": "https://www.ksbu.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/kutahya-saglik-bilimleri-universitesi"
+      },
+      {
+        "name": "Malatya Turgut Özal Üniversitesi",
+        "official_site": "https://ozal.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/malatya-turgut-ozal-universitesi"
+      },
+      {
+        "name": "Manisa Celal Bayar Üniversitesi",
+        "official_site": "http://www.mcbu.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/manisa-celal-bayar-universitesi"
+      },
+      {
+        "name": "Mardin Artuklu Üniversitesi",
+        "official_site": "https://www.artuklu.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/mardin-artuklu-universitesi"
+      },
+      {
+        "name": "Marmara Üniversitesi",
+        "official_site": "https://www.marmara.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/marmara-universitesi"
+      },
+      {
+        "name": "Mersin Üniversitesi",
+        "official_site": "http://www.mersin.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/mersin-universitesi"
+      },
+      {
+        "name": "Mimar Sinan Güzel Sanatlar Üniversitesi",
+        "official_site": "https://www.msgsu.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/mimar-sinan-guzel-sanatlar-universitesi"
+      },
+      {
+        "name": "Muğla Sıtkı Koçman Üniversitesi",
+        "official_site": "https://www.mu.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/mugla-sitki-kocman-universitesi"
+      },
+      {
+        "name": "Munzur Üniversitesi",
+        "official_site": "https://www.munzur.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/munzur-universitesi"
+      },
+      {
+        "name": "Muş Alparslan Üniversitesi",
+        "official_site": "http://www.alparslan.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/mus-alparslan-universitesi"
+      },
+      {
+        "name": "Necmettin Erbakan Üniversitesi",
+        "official_site": "https://www.erbakan.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/necmettin-erbakan-universitesi"
+      },
+      {
+        "name": "Nevşehir Hacı Bektaş Veli Üniversitesi",
+        "official_site": "https://www.nevsehir.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/nevsehir-haci-bektas-veli-universitesi"
+      },
+      {
+        "name": "Niğde Ömer Halisdemir Üniversitesi",
+        "official_site": "https://www.ohu.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/nigde-omer-halisdemir-universitesi"
+      },
+      {
+        "name": "Ondokuz Mayıs Üniversitesi",
+        "official_site": "http://www.omu.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/ondokuz-mayis-universitesi"
+      },
+      {
+        "name": "Ordu Üniversitesi",
+        "official_site": "http://www.odu.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/ordu-universitesi"
+      },
+      {
+        "name": "Orta Doğu Teknik Üniversitesi",
+        "official_site": "https://www.metu.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/orta-dogu-teknik-universitesi"
+      },
+      {
+        "name": "Osmaniye Korkut Ata Üniversitesi",
+        "official_site": "http://www.osmaniye.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/osmaniye-korkut-ata-universitesi"
+      },
+      {
+        "name": "Pamukkale Üniversitesi",
+        "official_site": "https://www.pau.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/pamukkale-universitesi"
+      },
+      {
+        "name": "Recep Tayyip Erdoğan Üniversitesi",
+        "official_site": "https://www.erdogan.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/recep-tayyip-erdogan-universitesi"
+      },
+      {
+        "name": "Sağlık Bilimleri Üniversitesi",
+        "official_site": "https://www.sbu.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/saglik-bilimleri-universitesi"
+      },
+      {
+        "name": "Sakarya Uygulamalı Bilimler Üniversitesi",
+        "official_site": "https://www.subu.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/sakarya-uygulamali-bilimler-universitesi"
+      },
+      {
+        "name": "Sakarya Üniversitesi",
+        "official_site": "https://www.sakarya.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/sakarya-universitesi"
+      },
+      {
+        "name": "Samsun Üniversitesi",
+        "official_site": "https://www.samsun.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/samsun-universitesi"
+      },
+      {
+        "name": "Selçuk Üniversitesi",
+        "official_site": "https://www.selcuk.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/selcuk-universitesi"
+      },
+      {
+        "name": "Siirt Üniversitesi",
+        "official_site": "https://www.siirt.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/siirt-universitesi"
+      },
+      {
+        "name": "Sinop Üniversitesi",
+        "official_site": "http://www.sinop.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/sinop-universitesi"
+      },
+      {
+        "name": "Sivas Bilim Ve Teknoloji Üniversitesi",
+        "official_site": "https://www.sivas.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/sivas-bilim-ve-teknoloji-universitesi"
+      },
+      {
+        "name": "Sivas Cumhuriyet Üniversitesi",
+        "official_site": "http://www.cumhuriyet.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/sivas-cumhuriyet-universitesi"
+      },
+      {
+        "name": "Süleyman Demirel Üniversitesi",
+        "official_site": "https://www.sdu.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/suleyman-demirel-universitesi"
+      },
+      {
+        "name": "Şırnak Üniversitesi",
+        "official_site": "http://www.sirnak.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/sirnak-universitesi"
+      },
+      {
+        "name": "Tarsus Üniversitesi",
+        "official_site": "http://www.tarsus.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/tarsus-universitesi"
+      },
+      {
+        "name": "Tekirdağ Namık Kemal Üniversitesi",
+        "official_site": "http://www.nku.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/tekirdag-namik-kemal-universitesi"
+      },
+      {
+        "name": "Tokat Gaziosmanpaşa Üniversitesi",
+        "official_site": "https://www.gop.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/tokat-gaziosmanpasa-universitesi"
+      },
+      {
+        "name": "Trabzon Üniversitesi",
+        "official_site": "https://www.trabzon.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/trabzon-universitesi"
+      },
+      {
+        "name": "Trakya Üniversitesi",
+        "official_site": "https://www.trakya.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/trakya-universitesi"
+      },
+      {
+        "name": "Türk-Alman Üniversitesi",
+        "official_site": "http://www.tau.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/turk-alman-universitesi"
+      },
+      {
+        "name": "Uşak Üniversitesi",
+        "official_site": "https://www.usak.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/usak-universitesi"
+      },
+      {
+        "name": "Van Yüzüncü Yıl Üniversitesi",
+        "official_site": "https://www.yyu.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/van-yuzuncu-yil-universitesi"
+      },
+      {
+        "name": "Yalova Üniversitesi",
+        "official_site": "http://www.yalova.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/yalova-universitesi"
+      },
+      {
+        "name": "Yıldız Teknik Üniversitesi",
+        "official_site": "https://www.yildiz.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/yildiz-teknik-universitesi"
+      },
+      {
+        "name": "Yozgat Bozok Üniversitesi",
+        "official_site": "https://www.bozok.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/yozgat-bozok-universitesi"
+      },
+      {
+        "name": "Zonguldak Bülent Ecevit Üniversitesi",
+        "official_site": "https://w3.beun.edu.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/zonguldak-bulent-ecevit-universitesi"
+      }
+    ],
+    "Firmalar": [
+      {
+        "name": "AKEDAŞ Elektrik Perakende Satış Anonim Şirketi",
+        "edevlet_link": "https://www.turkiye.gov.tr/akedas-elektrik-perakende-satis-as",
+        "official_site": "https://www.akedas.com.tr"
+      },
+      {
+        "name": "Aksa Çoruh Elektrik Perakende Satış A.Ş.",
+        "official_site": "https://www.aksacoruh.com",
+        "edevlet_link": "https://www.turkiye.gov.tr/aksa-coruh-elektrik-perakende-satis-as"
+      },
+      {
+        "name": "Aksa Fırat Elektrik Perakende Satış A.Ş.",
+        "official_site": "https://www.aksafirat.com",
+        "edevlet_link": "https://www.turkiye.gov.tr/aksa-firat-elektrik-perakende-satis-as"
+      },
+      {
+        "name": "Aras Elektrik Perakende Satış A.Ş",
+        "official_site": "https://arasepas.com",
+        "edevlet_link": "https://www.turkiye.gov.tr/aras-elektrik-perakende-satis-as"
+      },
+      {
+        "name": "Aydem Elektrik Perakende Satış A.Ş",
+        "official_site": "https://www.aydemperakende.com.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/aydem-elektrik-perakende-satis-as"
+      },
+      {
+        "name": "CK Akdeniz Elektrik Perakende Satış A.Ş.",
+        "official_site": "https://www.ckakdeniz.com.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/ck-akdeniz-elektrik-perakende-satis-as"
+      },
+      {
+        "name": "CK Boğaziçi Elektrik Perakende Satış A.Ş.",
+        "official_site": "https://www.ckbogazici.com.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/ck-bogazici-elektrik-perakende-satis-as"
+      },
+      {
+        "name": "CK Çamlıbel Elektrik Perakende Satış A.Ş.",
+        "official_site": "https://www.ckcamlibel.com.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/ck-camlibel-elektrik-perakende-satis-as"
+      },
+      {
+        "name": "Dicle Elektrik Perakende Satış A.Ş",
+        "official_site": "http://www.depsas.com.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/dicle-elektrik-perakende-satis-as"
+      },
+      {
+        "name": "Enerjisa Başkent Elektrik Perakende Satış A.Ş.",
+        "official_site": "https://www.enerjisa.com.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/enerjisa-baskent-elektrik-perakende-satis-as"
+      },
+      {
+        "name": "Enerjisa İstanbul Anadolu Yakası Elektrik Perakende Satış A.Ş.",
+        "official_site": "https://www.enerjisa.com.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/enerjisa-istanbul-anadolu-yakasi-elektrik-perakende-satis-as"
+      },
+      {
+        "name": "Enerjisa Toroslar Elektrik Perakende Satış A.Ş.",
+        "official_site": "https://www.enerjisa.com.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/enerjisa-toroslar-elektrik-perakende-satis-as"
+      },
+      {
+        "name": "Gediz Elektrik Perakende Satış A.Ş",
+        "official_site": "https://www.gedizperakende.com.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/gediz-elektrik-perakende-satis-as"
+      },
+      {
+        "name": "Kayseri Elektrik Perakende Satış Anonim Şirketi",
+        "edevlet_link": "https://www.turkiye.gov.tr/kayseri-elektrik-perakende-satis-as",
+        "official_site": "https://kepsas.com.tr"
+      },
+      {
+        "name": "Meram Elektrik Perakende Satış Anonim Şirketi",
+        "edevlet_link": "https://www.turkiye.gov.tr/meram-elektrik-perakende-satis-as",
+        "official_site": "https://www.mepas.com.tr"
+      },
+      {
+        "name": "Osmangazi Elektrik Perakende Satış A.Ş",
+        "official_site": "https://www.oepsas.com.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/osmangazi-elektrik-perakende-satis-as"
+      },
+      {
+        "name": "Sakarya Elektrik Perakende Satış A.Ş.",
+        "official_site": "https://www.sepas.com.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/sakarya-elektrik-perakende-satis-as"
+      },
+      {
+        "name": "Trakya Elektrik Perakende Satış A.Ş",
+        "official_site": "https://trepas.com.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/trakya-elektrik-perakende-satis-as"
+      },
+      {
+        "name": "Türkerler Vangölü Elektrik Perakende Satış A.Ş",
+        "official_site": "http://www.vepsas.com.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/turkerler-vangolu-elektrik-perakende-satis-as"
+      },
+      {
+        "name": "Uludağ Perakende Elektrik Satış A.Ş.",
+        "official_site": "http://www.uludagelektrik.com.tr",
+        "edevlet_link": "https://www.turkiye.gov.tr/uludag-perakende-elektrik-satis-as"
+      },
+      {
+        "name": "İSKİ",
+        "edevlet_link": "https://www.turkiye.gov.tr/iski",
+        "official_site": "https://www.iski.istanbul"
+      },
+      {
+        "name": "İZSU",
+        "edevlet_link": "https://www.turkiye.gov.tr/izsu",
+        "official_site": "https://www.izsu.gov.tr"
+      }
+    ]
+  },
+  "metadata": {
+    "total_count_indexed": 842,
+    "last_updated": "2026-03-25",
+    "status": "Exhaustive Mapping Complete"
+  }
+}

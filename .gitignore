@@ -1,0 +1,50 @@
+# ── Python ────────────────────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+*.egg-info/
+dist/
+build/
+.venv/
+venv/
+env/
+.env
+
+# ── Veri (büyük, local) ───────────────────────────────────────────────────────
+data/raw/**
+data/processed/**
+data/registry/**
+!data/**/.gitkeep
+
+# ── Loglar ────────────────────────────────────────────────────────────────────
+logs/**
+!logs/**/.gitkeep
+
+# ── Geçici dosyalar ───────────────────────────────────────────────────────────
+*.part
+*.tmp
+*.log
+
+# ── IDE ───────────────────────────────────────────────────────────────────────
+.idea/
+.vscode/
+*.code-workspace
+
+# ── OS ────────────────────────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ── Gizli config ──────────────────────────────────────────────────────────────
+.env
+.env.local
+secrets.json
+
+# ── Playwright / test artifacts ───────────────────────────────────────────────
+.playwright-mcp/
+playwright-report/
+
+# ── Claude Code ───────────────────────────────────────────────────────────────
+.claude/settings.local.json
