@@ -7,10 +7,11 @@ Tüm scriptler **proje kökünden** çalıştırılır.
 ## Çalıştırma Sırası
 
 ```
-1. kaysis_kurum_scraper.py    → config/kaysis_kurumlar.json
-2. kaysis_mevzuat_filter.py   → config/kurumlar_mevzuatli.json
-3. mevzuat_downloader.py      → data/raw/mevzuat/
-4. aym_downloader.py          → data/raw/aym_norm_kararlar/
+1. kaysis_kurum_scraper.py        → config/kaysis_kurumlar.json
+2. kaysis_mevzuat_filter.py       → config/kurumlar_mevzuatli.json
+3. mevzuat_downloader.py          → data/raw/mevzuat/           (KMS — kurum bazlı)
+4. aym_downloader.py              → data/raw/aym_norm_kararlar/ (AYM — norm kararları)
+5. mevzuatgovtr_downloader.py     → data/raw/mevzuatgovtr/      (mevzuat.gov.tr — konsolide)
 ```
 
 ---
@@ -79,6 +80,57 @@ data/registry/.hash_registry_aym.json
 
 ---
 
+---
+
+## mevzuat.gov.tr Konsolide İndirici
+
+```bash
+# Tümünü indir (14 tür: Kanun, Yönetmelik, KHK, Tebliğ vb.)
+python scrapers/mevzuatgovtr_downloader.py --workers 2
+
+# Tek tür
+python scrapers/mevzuatgovtr_downloader.py --tur kanun
+python scrapers/mevzuatgovtr_downloader.py --tur kanun,khk,cbk
+
+# Test — 3 tür, listele ama indirme
+python scrapers/mevzuatgovtr_downloader.py --limit 3 --dry-run
+```
+
+| Arg | Varsayılan | Açıklama |
+|---|---|---|
+| `--tur` | (tümü) | Slug ile tür seçimi, virgülle ayrılmış |
+| `--workers` | 2 | Tür bazlı paralel thread |
+| `--doc-workers` | 4 | Tür içi PDF thread'i |
+| `--delay-factor` | 1.0 | Gecikme çarpanı |
+| `--manifest-ttl-days` | 7 | Manifest önbellek süresi |
+| `--limit` | — | İlk N tür (test) |
+| `--dry-run` | — | İndirmeden listele |
+| `--reset` | — | Checkpoint sıfırla |
+
+**Geçerli `--tur` değerleri:**
+`kanun`, `tuzuk`, `yonetmelik`, `khk`, `mulga_kanun`, `kurum_yonetmeligi`,
+`universite_yonetmeligi`, `teblig`, `bkk_yonetmeligi`, `ic_tuzuk`,
+`bkk`, `cbk`, `cb_karari`, `cby`
+
+**Çıktı:**
+```
+data/raw/mevzuatgovtr/{tur_slug}/{tur}.{tertip}.{no}.pdf
+data/raw/mevzuatgovtr/{tur_slug}/meta_{tur}.{tertip}.{no}.json
+data/raw/mevzuatgovtr/{tur_slug}/manifest.json
+data/registry/.checkpoint_mevzuatgovtr.json
+data/registry/.hash_registry_mevzuatgovtr.json
+data/registry/removed_docs_mevzuatgovtr.jsonl
+```
+
+**Teknik notlar:**
+- Kaynak: `www.mevzuat.gov.tr` — DataTables POST API, bot koruması yok
+- Anti-forgery token: her tür session başında otomatik alınır; 400/403'te yenilenir
+- PDF + DOC fallback: PDF 404 ise `.doc` (Word) formatı denenir
+- `validate_pdf()`: `%PDF` magic byte kontrolü — HTML hata sayfasını filtreler
+- SHA-256 hash dedup, mtime+size pre-filter, manifest diff (removed/restored)
+
+---
+
 ## Kurum Keşif Scriptleri (Faz 0 — Tamamlandı)
 
 ```bash
@@ -105,5 +157,8 @@ data/
     ├── .hash_registry_kms.json
     ├── .hash_registry_aym.json
     ├── .head_support
-    └── removed_docs.jsonl
+    ├── removed_docs.jsonl
+    ├── .checkpoint_mevzuatgovtr.json
+    ├── .hash_registry_mevzuatgovtr.json
+    └── removed_docs_mevzuatgovtr.jsonl
 ```
