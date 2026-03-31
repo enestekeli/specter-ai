@@ -533,7 +533,9 @@ def classify_fetch_failure(response: requests.Response | None, first_bytes: byte
     sc = response.status_code
     if sc == 404:
         return "no_file"
-    if sc == 429 or sc == 503:
+    if sc == 503:
+        return "maintenance"
+    if sc == 429:
         return "blocked"
     if sc in (500, 502, 504):
         return "invalid_response"
@@ -1358,8 +1360,6 @@ def main():
     hash_registry.flush()
 
     # Konsolide rapor
-    stats = checkpoint.stats
-
     logger.info("")
     logger.info("=" * 65)
     logger.info(f"  INDIRME TAMAMLANDI")
@@ -1371,7 +1371,7 @@ def main():
     logger.info(f"  Duplicate       : {sonuc.get('duplicate', 0):,}")
     logger.info(f"  Dosya yok       : {sonuc.get('no_file', 0):,}")
     logger.info(f"  Ağ/timeout      : {sonuc.get('request_failed', 0):,}")
-    logger.info(f"  Bakım (503)     : {sonuc.get('maintenance', 0):,}")
+    logger.info(f"  Bakım           : {sonuc.get('maintenance', 0):,}")
     logger.info(f"  HTML hata       : {sonuc.get('html_error', 0):,}")
     logger.info(f"  Engellendi      : {sonuc.get('blocked', 0):,}")
     logger.info(f"  Geçersiz yanıt  : {sonuc.get('invalid_response', 0):,}")
