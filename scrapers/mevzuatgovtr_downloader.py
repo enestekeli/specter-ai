@@ -520,14 +520,15 @@ def classify_fetch_failure(response: requests.Response | None, first_bytes: byte
     HTTP response veya içerik bazında başarısızlık nedenini sınıflandır.
 
     Dönen status değerleri:
-      "no_file"          — 404 / gerçekten mevcut değil
+      "no_file"          — HTTP 404 (belge gerçekten mevcut değil)
+      "request_failed"   — ağ hatası / timeout; tüm retry'ler tükendi, yanıt yok
       "maintenance"      — bakım/geçici kapatma sayfası
       "html_error"       — HTML hata/yönlendirme sayfası (200 ama içerik HTML)
       "blocked"          — 429 / rate-limit / geçici blok
       "invalid_response" — bozuk/boş içerik, beklenmedik format
     """
     if response is None:
-        return "no_file"
+        return "request_failed"  # ağ/timeout exhausted — 404 değil
 
     sc = response.status_code
     if sc == 404:
@@ -646,11 +647,13 @@ def safe_get(
         try:
             if attempt > 1:
                 time.sleep(random.uniform(delay_min * 2, delay_max * 2))
+            else:
+                time.sleep(random.uniform(0.05, 0.2))  # ilk istekte hafif jitter
             r = session.get(url, timeout=REQUEST_TIMEOUT, stream=stream)
             if r.status_code == 200:
                 return r
             elif r.status_code == 404:
-                return None
+                return r  # caller'a 404 döner; None sadece ağ/timeout tükenmesi demek
             elif r.status_code == 429:
                 wait = 20 * attempt
                 logger.warning(f"Rate limit (GET): {wait}s bekleniyor — {url}")
@@ -680,6 +683,8 @@ def safe_post(
         try:
             if attempt > 1:
                 time.sleep(random.uniform(delay_min * 2, delay_max * 2))
+            else:
+                time.sleep(random.uniform(0.05, 0.2))  # ilk istekte hafif jitter
             r = session.post(url, json=body, timeout=REQUEST_TIMEOUT)
             if r.status_code == 200:
                 return r
@@ -962,7 +967,7 @@ def download_doc(
     # PDF dene
     r = safe_get(session, pdf_url, stream=True)
     _last_r = r
-    if r is not None:
+    if r is not None and r.status_code == 200:
         part = Path(str(pdf_path) + ".part")
         result = _stream(r, part, check_pdf=True)
         if result is not None:
@@ -978,7 +983,7 @@ def download_doc(
         doc_url = DOC_URL_FMT.format(tur=tur, tertip=tertip, no=no)
         r2 = safe_get(session, doc_url, stream=True)
         _last_r = r2
-        if r2 is not None:
+        if r2 is not None and r2.status_code == 200:
             part = Path(str(doc_path) + ".part")
             result = _stream(r2, part, check_pdf=False, validate_fn=validate_doc)
             if result is not None:
@@ -1174,9 +1179,9 @@ def isle_tumu(
     # ── PDF'leri paralel indir (tüm türler birlikte) ──────────────────────────
     # Tüm dokümanlar single pool'a verilir; out_dir doc['tur_kodu']'ndan dinamik belirlenir.
     # Granüler status kategorileri
-    _STATUS_KEYS = ["ok", "skip", "duplicate", "no_file", "maintenance",
-                    "html_error", "blocked", "invalid_response",
-                    "failed", "write_error", "empty", "dry_run"]
+    _STATUS_KEYS = ["ok", "skip", "duplicate", "no_file", "request_failed",
+                    "maintenance", "html_error", "blocked", "invalid_response",
+                    "failed", "write_error", "dry_run"]
 
     sonuclar: dict[str, int] = {k: 0 for k in _STATUS_KEYS}
     toplam_byte  = 0
@@ -1256,6 +1261,7 @@ def isle_tumu(
             "skip":            tc["skip"],
             "duplicate":       tc["duplicate"],
             "no_file":         tc["no_file"],
+            "request_failed":  tc["request_failed"],
             "maintenance":     tc["maintenance"],
             "html_error":      tc["html_error"],
             "blocked":         tc["blocked"],
@@ -1272,7 +1278,7 @@ def isle_tumu(
     )
 
     mb      = round(toplam_byte / 1024 / 1024, 1)
-    err_top = sonuclar["failed"] + sonuclar["write_error"] + sonuclar["empty"]
+    err_top = sonuclar["failed"] + sonuclar["write_error"]
     return {
         "doc_count": toplam,
         **sonuclar,
@@ -1292,8 +1298,6 @@ def main():
                         help="Gecikme çarpanı (1.0=normal, 0.8=hızlı)")
     parser.add_argument("--dry-run",           action="store_true",
                         help="İndirmeden listele")
-    parser.add_argument("--resume",            action="store_true",
-                        help="Checkpoint'te tamamlananı atla (önceki başarılı run'ı tekrar etme)")
     parser.add_argument("--reset",             action="store_true",
                         help="Checkpoint sıfırla")
     args = parser.parse_args()
@@ -1327,14 +1331,6 @@ def main():
     logger.info(f"  Çıktı dizini   : {DATA_DIR.resolve()}")
     logger.info(f"  Dry-run        : {args.dry_run}")
     logger.info("=" * 65)
-
-    # --resume: daha önce tamamlandıysa çalıştırma
-    if args.resume and checkpoint.tamamlandi_mi():
-        logger.info(
-            "  Checkpoint'te tamamlandi=True — indirme zaten bitti. "
-            "--resume aktif, çıkılıyor. (Yeniden indirmek için --reset kullanın.)"
-        )
-        return
 
     if args.dry_run:
         logger.info("DRY RUN — dokümanlar listeleniyor, indirilmiyor")
@@ -1374,6 +1370,7 @@ def main():
     logger.info(f"  Atlanan (skip)  : {sonuc.get('skip', 0):,}")
     logger.info(f"  Duplicate       : {sonuc.get('duplicate', 0):,}")
     logger.info(f"  Dosya yok       : {sonuc.get('no_file', 0):,}")
+    logger.info(f"  Ağ/timeout      : {sonuc.get('request_failed', 0):,}")
     logger.info(f"  Bakım (503)     : {sonuc.get('maintenance', 0):,}")
     logger.info(f"  HTML hata       : {sonuc.get('html_error', 0):,}")
     logger.info(f"  Engellendi      : {sonuc.get('blocked', 0):,}")
