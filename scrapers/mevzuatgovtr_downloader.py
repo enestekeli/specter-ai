@@ -515,6 +515,34 @@ def validate_pdf(data: bytes) -> bool:
     return data[:4] == b"%PDF"
 
 
+# Browse sayfasındaki PDF/DOC linklerini yakalar: href="...MevzuatMetin/...pdf"
+BROWSE_LINK_RE = re.compile(
+    r'href=["\']([^"\']*MevzuatMetin[^"\']+\.(pdf|doc))["\']',
+    re.IGNORECASE,
+)
+
+
+def fetch_browse_links(session: requests.Session, browse_url: str) -> list[tuple[str, str]]:
+    """
+    Browse sayfasını çek, PDF/DOC indirme linklerini döndür.
+    Returns: [(url, ext), ...] — ext "pdf" veya "doc"
+    """
+    if not browse_url:
+        return []
+    try:
+        r = session.get(browse_url, timeout=REQUEST_TIMEOUT)
+        if r.status_code != 200:
+            return []
+        links = []
+        for href, ext in BROWSE_LINK_RE.findall(r.text):
+            if not href.startswith("http"):
+                href = BASE_URL + href
+            links.append((href, ext.lower()))
+        return links
+    except Exception:
+        return []
+
+
 def classify_fetch_failure(response: requests.Response | None, first_bytes: bytes | None = None) -> str:
     """
     HTTP response veya içerik bazında başarısızlık nedenini sınıflandır.
@@ -852,7 +880,8 @@ def fetch_all_doc_list(session: requests.Session) -> list[dict]:
             # sorgu_tur_kodu=0 (GenelArama) — debug/audit için saklanır.
             row_tur = int(row.get("mevzuatTur", 0))
 
-            doc_id = f"{row_tur}.{tertip}.{no}"
+            doc_id     = f"{row_tur}.{tertip}.{no}"
+            browse_rel = str(row.get("url", "")).strip()
             docs.append({
                 "doc_id":         doc_id,
                 "mevzuat_no":     no,
@@ -864,6 +893,7 @@ def fetch_all_doc_list(session: requests.Session) -> list[dict]:
                 "rg_sayisi":      str(row.get("resmiGazeteSayisi", "")).strip(),
                 "kabul_tarihi":   parse_date_dmY(str(row.get("kabulTarih", ""))),
                 "pdf_url":        PDF_URL_FMT.format(tur=row_tur, tertip=tertip, no=no),
+                "browse_url":     (BASE_URL + "/" + browse_rel) if browse_rel else "",
             })
 
         start += len(batch)
@@ -995,6 +1025,27 @@ def download_doc(
             else:
                 part.unlink(missing_ok=True)
                 part = None
+
+    # Browse page fallback — bazı belgeler (eski Tebliğ vb.) farklı subfolder'da saklanır.
+    # Örn: /MevzuatMetin/9.5.8846.pdf yerine /MevzuatMetin/yonetmelik/9.5.8846.pdf
+    # Doğrudan URL başarısız olunca browse sayfasından gerçek indirme linkini çekiyoruz.
+    if out_path is None:
+        for bl_url, bl_ext in fetch_browse_links(session, doc.get("browse_url", "")):
+            bl_path = pdf_path if bl_ext == "pdf" else doc_path
+            bl_part = Path(str(bl_path) + ".part")
+            r_bl = safe_get(session, bl_url, stream=True)
+            if r_bl is None or r_bl.status_code != 200:
+                continue
+            check_pdf_bl   = (bl_ext == "pdf")
+            validate_fn_bl = None if check_pdf_bl else validate_doc
+            result = _stream(r_bl, bl_part, check_pdf=check_pdf_bl, validate_fn=validate_fn_bl)
+            if result is not None:
+                total_bytes, digest = result
+                fmt      = bl_ext
+                out_path = bl_path
+                part     = bl_part
+                break
+            bl_part.unlink(missing_ok=True)
 
     if out_path is None:
         fail_status = classify_fetch_failure(_last_r, _last_first_bytes)
