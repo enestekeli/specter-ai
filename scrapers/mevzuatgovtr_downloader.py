@@ -81,10 +81,12 @@ MEVZUAT_TURLERI: dict[int, dict] = {
     3:  {"ad": "Yönetmelik",                      "slug": "yonetmelik",             "etl_kategori": "yonetmelik"},
     4:  {"ad": "Kanun Hükmünde Kararname",        "slug": "khk",                    "etl_kategori": "khk"},
     5:  {"ad": "Mülga Kanun",                     "slug": "mulga_kanun",            "etl_kategori": "mulga_kanun"},
+    6:  {"ad": "Geçici Tüzük",                    "slug": "gecici_tuzuk",           "etl_kategori": "tuzuk"},
     7:  {"ad": "Kurum ve Kuruluş Yönetmeliği",   "slug": "kurum_yonetmeligi",      "etl_kategori": "yonetmelik"},
     8:  {"ad": "Üniversite Yönetmeliği",          "slug": "universite_yonetmeligi", "etl_kategori": "yonetmelik"},
     9:  {"ad": "Tebliğ",                          "slug": "teblig",                 "etl_kategori": "teblig"},
     10: {"ad": "BKK Yönetmeliği",                 "slug": "bkk_yonetmeligi",        "etl_kategori": "yonetmelik"},
+    17: {"ad": "İç Tüzük",                        "slug": "ictuzuk",                "etl_kategori": "tuzuk"},
     19: {"ad": "Cumhurbaşkanlığı Kararnamesi",    "slug": "cbk",                    "etl_kategori": "cbk"},
     20: {"ad": "Cumhurbaşkanı Kararı",            "slug": "cb_karari",              "etl_kategori": "cb_karari"},
     21: {"ad": "Cumhurbaşkanlığı Yönetmeliği",   "slug": "cby",                    "etl_kategori": "yonetmelik"},
@@ -878,7 +880,10 @@ def fetch_all_doc_list(session: requests.Session) -> list[dict]:
 
             # row['mevzuatTur'] gerçek tür kodunu taşır — bu değer gruplama için kullanılır.
             # sorgu_tur_kodu=0 (GenelArama) — debug/audit için saklanır.
-            row_tur = int(row.get("mevzuatTur", 0))
+            _tur_raw = row.get("mevzuatTur")
+            if _tur_raw is None:
+                continue          # mevzuatTur null — veri anomalisi, atla
+            row_tur = int(_tur_raw)
 
             doc_id     = f"{row_tur}.{tertip}.{no}"
             browse_rel = str(row.get("url", "")).strip()
