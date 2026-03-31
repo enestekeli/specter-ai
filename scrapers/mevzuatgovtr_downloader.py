@@ -886,7 +886,8 @@ def fetch_all_doc_list(session: requests.Session) -> list[dict]:
             row_tur = int(_tur_raw)
 
             doc_id     = f"{row_tur}.{tertip}.{no}"
-            browse_rel = str(row.get("url", "")).strip()
+            _url_raw   = row.get("url")
+            browse_rel = str(_url_raw).strip() if _url_raw else ""
             docs.append({
                 "doc_id":         doc_id,
                 "mevzuat_no":     no,
