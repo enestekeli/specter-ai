@@ -2,10 +2,12 @@
 Specter.ai — mevzuat.gov.tr Konsolide Mevzuat Downloader
 =========================================================
 mevzuat.gov.tr'deki tüm mevzuat türlerini (Kanun, Yönetmelik, KHK, Tebliğ vb.)
-PDF formatında indirir. Her tür için ayrı dizin, SHA-256 hash dedup, checkpoint/resume.
+PDF formatında indirir. Tek sorgu (MevzuatTur=0, GenelArama=True) ile tüm
+18,819 benzersiz dokümanı çeker; her dokümanı row['mevzuatTur'] koduna göre
+doğru dizine kaydeder. SHA-256 hash dedup, checkpoint/resume.
 
 Kaynak: www.mevzuat.gov.tr (DataTables POST API + doğrudan PDF GET)
-API   : POST /Anasayfa/MevzuatDatatable (ASP.NET DataTables, anti-forgery token gerekli)
+API   : POST /Anasayfa/MevzuatDatatable (JSON body, MevzuatTur=0, GenelArama=True)
 PDF   : GET  /MevzuatMetin/{tur}.{tertip}.{no}.pdf
 
 Yapı:
@@ -14,19 +16,15 @@ Yapı:
   data/raw/mevzuatgovtr/{tur_slug}/manifest.json
 
 Registry (data/registry/):
-  .checkpoint_mevzuatgovtr.json    — tamamlanan türler, istatistikler
+  .checkpoint_mevzuatgovtr.json    — tamamlanma durumu, istatistikler
   .hash_registry_mevzuatgovtr.json — SHA-256 hash dedup (v3)
   removed_docs_mevzuatgovtr.jsonl  — manifesten kalkan dokümanlar
 
 Kullanım:
   python scrapers/mevzuatgovtr_downloader.py                    # Tümünü indir
-  python scrapers/mevzuatgovtr_downloader.py --tur kanun        # Tek tür
-  python scrapers/mevzuatgovtr_downloader.py --tur kanun,khk    # Birden fazla tür
-  python scrapers/mevzuatgovtr_downloader.py --workers 2        # Paralel tür işleme
-  python scrapers/mevzuatgovtr_downloader.py --doc-workers 4    # Tür başına paralel PDF
+  python scrapers/mevzuatgovtr_downloader.py --doc-workers 4    # Paralel PDF indirme
   python scrapers/mevzuatgovtr_downloader.py --delay-factor 0.8 # %20 daha hızlı
   python scrapers/mevzuatgovtr_downloader.py --dry-run          # İndirmeden listele
-  python scrapers/mevzuatgovtr_downloader.py --limit 3          # İlk 3 tür (test)
   python scrapers/mevzuatgovtr_downloader.py --reset            # Checkpoint sıfırla
 """
 
@@ -45,7 +43,6 @@ from threading import Lock, local as thread_local
 
 import requests
 from requests.adapters import HTTPAdapter
-from bs4 import BeautifulSoup
 
 # ─── Konfigürasyon ────────────────────────────────────────────────────────────
 
@@ -67,16 +64,18 @@ PDF_DELAY_MIN    = 0.1    # PDF GET için
 PDF_DELAY_MAX    = 0.4
 
 PAGE_SIZE        = 200    # DataTables sayfa başına kayıt
-DOC_WORKERS      = 4      # tür başına eş zamanlı PDF indirme
+DOC_WORKERS      = 4      # eş zamanlı PDF indirme
 REQUEST_TIMEOUT  = 45
 MAX_RETRY        = 3
-FLUSH_EVERY      = 5      # N tür işlendikten sonra hash_registry.flush()
+FLUSH_EVERY      = 500    # N doküman işlendikten sonra hash_registry.flush()
 
 _session_local = thread_local()
 
 # ─── Mevzuat Türleri ──────────────────────────────────────────────────────────
 
 MEVZUAT_TURLERI: dict[int, dict] = {
+    # API'de geçerli tür kodları (test edildi — doğru kayıt sayıları döndürüyor)
+    # MevzuatTur=0 + GenelArama=True → 18,819 benzersiz doküman; row['mevzuatTur'] ile dinamik gruplama
     1:  {"ad": "Kanun",                          "slug": "kanun",                  "etl_kategori": "kanun"},
     2:  {"ad": "Tüzük",                           "slug": "tuzuk",                  "etl_kategori": "tuzuk"},
     3:  {"ad": "Yönetmelik",                      "slug": "yonetmelik",             "etl_kategori": "yonetmelik"},
@@ -86,25 +85,24 @@ MEVZUAT_TURLERI: dict[int, dict] = {
     8:  {"ad": "Üniversite Yönetmeliği",          "slug": "universite_yonetmeligi", "etl_kategori": "yonetmelik"},
     9:  {"ad": "Tebliğ",                          "slug": "teblig",                 "etl_kategori": "teblig"},
     10: {"ad": "BKK Yönetmeliği",                 "slug": "bkk_yonetmeligi",        "etl_kategori": "yonetmelik"},
-    17: {"ad": "İç Tüzük",                        "slug": "ic_tuzuk",               "etl_kategori": "tuzuk"},
-    18: {"ad": "Bakanlar Kurulu Kararı",          "slug": "bkk",                    "etl_kategori": "bkk"},
     19: {"ad": "Cumhurbaşkanlığı Kararnamesi",    "slug": "cbk",                    "etl_kategori": "cbk"},
     20: {"ad": "Cumhurbaşkanı Kararı",            "slug": "cb_karari",              "etl_kategori": "cb_karari"},
     21: {"ad": "Cumhurbaşkanlığı Yönetmeliği",   "slug": "cby",                    "etl_kategori": "yonetmelik"},
+    22: {"ad": "Cumhurbaşkanlığı Genelgesi",      "slug": "cb_genelge",             "etl_kategori": "genelge"},
 }
 
-# slug → tur_kodu reverse lookup (--tur argümanı için)
+# slug → tur_kodu reverse lookup (bilgi amaçlı, artık --tur argümanı yok)
 SLUG_TO_KOD: dict[str, int] = {v["slug"]: k for k, v in MEVZUAT_TURLERI.items()}
 
-# DataTables sütun tanımları — API yanıtındaki alanlarla eşleşmeli
+# DataTables sütun tanımları — sunucu bu isimleri render için kullanır
 _DT_COLUMNS = [
-    "MevzuatNo",
-    "MevzuatAdi",
-    "MevzuatTur",
-    "MevzuatTertip",
-    "ResmiGazeteTarihi",
-    "ResmiGazeteSayisi",
-    "KabulTarihi",
+    "mevzuatNo",
+    "mevAdi",
+    "mevzuatTur",
+    "mevzuatTertip",
+    "resmiGazeteTarihi",
+    "resmiGazeteSayisi",
+    "kabulTarih",
 ]
 
 
@@ -348,6 +346,48 @@ class HashRegistry:
             tmp.replace(self.path)
         return None
 
+    def deregister(self, doc_id: str, digest: str):
+        """Registry'den kayıt sil — rename hatası sonrası rollback için."""
+        with self.lock:
+            if self.doc_index.get(doc_id) == digest:
+                del self.doc_index[doc_id]
+            if digest in self.data and self.data[digest]["doc_id"] == doc_id:
+                del self.data[digest]
+
+    def check_part_and_register(
+        self, part_path: Path, final_path: Path, doc_id: str, tur: str, digest: str
+    ) -> str | None:
+        """
+        Hash streaming sırasında hesaplandı — ayrıca dosya okumaya gerek yok.
+        Duplicate ise orijinal yolu döndür (çağıran .part'ı siler).
+        Duplicate değilse final_path'i registry'e yazar; çağıran rename eder.
+        """
+        snapshot = None
+        with self.lock:
+            if digest in self.data and self.data[digest]["doc_id"] != doc_id:
+                return self.data[digest]["path"]
+            old_digest = self.doc_index.get(doc_id)
+            if old_digest and old_digest != digest and old_digest in self.data:
+                del self.data[old_digest]
+            # final_path henüz diskte yok (rename öncesi) — size/mtime None
+            self.data[digest]      = {"doc_id": doc_id, "path": str(final_path),
+                                      "tur": tur, "size": None, "mtime": None}
+            self.doc_index[doc_id] = digest
+            if len(self.data) % 10 == 0:
+                snapshot = (dict(self.data), dict(self.doc_index))
+        if snapshot:
+            tmp = Path(str(self.path) + ".tmp")
+            tmp.write_text(
+                json.dumps(
+                    {"version": 3, "algo": "sha256",
+                     "by_hash": snapshot[0], "by_doc_id": snapshot[1]},
+                    ensure_ascii=False,
+                ),
+                "utf-8",
+            )
+            tmp.replace(self.path)
+        return None
+
     def flush(self):
         """Bekleyen değişiklikleri diske yaz — atomik, v3 format."""
         with self.lock:
@@ -367,10 +407,14 @@ class HashRegistry:
 
 class Checkpoint:
     """
-    Tür bazlı ilerlemeyi takip eder.
+    Genel indirme ilerleme durumunu takip eder.
 
-    Not: Tür içi doküman atlama kararı hash_registry.has_changed() ile
-    dosya bazında alınır. Checkpoint yalnızca istatistik/loglama amaçlıdır.
+    İki ayrı sayı:
+      listed_count    — API'den kaç doküman listelendi (gerçek evren)
+      downloaded_ok   — bu run'da kaç yeni dosya indirildi
+
+    Tür bazında:
+      tur_stats[slug] → {listed, ok, skip, duplicate, no_file, failed, byte}
     """
 
     def __init__(self, path: Path):
@@ -386,12 +430,13 @@ class Checkpoint:
             except Exception:
                 pass
         return {
-            "tamamlanan_turler": [],
-            "atlanan_turler":    [],
-            "toplam_dokuman":    0,
-            "toplam_byte":       0,
-            "baslangic":         datetime.now().isoformat(),
-            "son_guncelleme":    None,
+            "tamamlandi":     False,
+            "listed_count":   0,    # API'den listelenen toplam dok
+            "downloaded_ok":  0,    # bu run'da indirilen yeni dok
+            "toplam_byte":    0,
+            "tur_stats":      {},   # tur_slug → {listed, ok, skip, duplicate, no_file, failed, byte}
+            "baslangic":      datetime.now().isoformat(),
+            "son_guncelleme": None,
         }
 
     def _save(self):
@@ -401,30 +446,29 @@ class Checkpoint:
         tmp.write_text(json.dumps(self.data, ensure_ascii=False, indent=2), "utf-8")
         tmp.replace(self.path)
 
-    def tur_tamamlandi_mi(self, tur_kodu: int) -> bool:
-        return tur_kodu in self.data["tamamlanan_turler"]
+    def tamamlandi_mi(self) -> bool:
+        return bool(self.data.get("tamamlandi", False))
 
-    def tur_tamamla(self, tur_kodu: int, doc_sayisi: int, byte_toplam: int):
+    def guncelle(self, listed_count: int, tur_stats: dict, toplam_byte: int, tamamlandi: bool = False):
+        """
+        listed_count : API'den toplam kaç doküman geldi
+        tur_stats    : {tur_slug → {listed, ok, skip, duplicate, no_file, failed, byte}}
+        """
         with self.lock:
-            if tur_kodu not in self.data["tamamlanan_turler"]:
-                self.data["tamamlanan_turler"].append(tur_kodu)
-            self.data["toplam_dokuman"] += doc_sayisi
-            self.data["toplam_byte"]    += byte_toplam
-            self._save()
-
-    def tur_atla(self, tur_kodu: int, sebep: str):
-        with self.lock:
-            if not any(t["kod"] == tur_kodu for t in self.data["atlanan_turler"]):
-                self.data["atlanan_turler"].append({"kod": tur_kodu, "sebep": sebep})
+            self.data["listed_count"]  = listed_count
+            self.data["downloaded_ok"] = sum(v.get("ok", 0) for v in tur_stats.values())
+            self.data["toplam_byte"]   = toplam_byte
+            self.data["tur_stats"]     = tur_stats
+            self.data["tamamlandi"]    = tamamlandi
             self._save()
 
     @property
     def stats(self) -> dict:
         return {
-            "tamamlanan": len(self.data["tamamlanan_turler"]),
-            "atlanan":    len(self.data["atlanan_turler"]),
-            "dokuman":    self.data["toplam_dokuman"],
-            "mb":         round(self.data["toplam_byte"] / 1024 / 1024, 1),
+            "listed":    self.data.get("listed_count",  0),
+            "ok":        self.data.get("downloaded_ok", 0),
+            "mb":        round(self.data["toplam_byte"] / 1024 / 1024, 1),
+            "tamamlandi": self.data.get("tamamlandi", False),
         }
 
 
@@ -471,27 +515,95 @@ def validate_pdf(data: bytes) -> bool:
     return data[:4] == b"%PDF"
 
 
+def classify_fetch_failure(response: requests.Response | None, first_bytes: bytes | None = None) -> str:
+    """
+    HTTP response veya içerik bazında başarısızlık nedenini sınıflandır.
+
+    Dönen status değerleri:
+      "no_file"          — 404 / gerçekten mevcut değil
+      "maintenance"      — bakım/geçici kapatma sayfası
+      "html_error"       — HTML hata/yönlendirme sayfası (200 ama içerik HTML)
+      "blocked"          — 429 / rate-limit / geçici blok
+      "invalid_response" — bozuk/boş içerik, beklenmedik format
+    """
+    if response is None:
+        return "no_file"
+
+    sc = response.status_code
+    if sc == 404:
+        return "no_file"
+    if sc == 429 or sc == 503:
+        return "blocked"
+    if sc in (500, 502, 504):
+        return "invalid_response"
+
+    # 200 ama içerik HTML
+    if first_bytes is not None:
+        stripped = first_bytes.lstrip(b"\xef\xbb\xbf\xff\xfe\xfe\xff\r\n ")
+        if stripped[:1] == b"<":
+            text = first_bytes[:500].decode("utf-8", errors="replace").lower()
+            if "bakım" in text or "bakim" in text or "maintenance" in text or "hizmet dışı" in text:
+                return "maintenance"
+            return "html_error"
+        if len(first_bytes) == 0:
+            return "invalid_response"
+
+    return "invalid_response"
+
+
+def validate_doc(data: bytes) -> bool:
+    """DOC/DOCX/RTF magic byte kontrolü — HTML hata sayfasını filtrele.
+    Geçerli formatlar:
+      PK\\x03\\x04  → DOCX/ZIP
+      \\xd0\\xcf\\x11\\xe0 → OLE2 (eski .doc)
+      {\\rt  → RTF
+    HTML (<, \\r\\n<, \\xff\\xfe< BOM) → geçersiz
+    """
+    if len(data) < 4:
+        return False
+    # HTML başlangıçları
+    stripped = data.lstrip(b"\xef\xbb\xbf\xff\xfe\xfe\xff\r\n ")  # BOM + whitespace
+    if stripped[:1] == b"<":
+        return False
+    # Geçerli binary formatlar
+    magic = data[:4]
+    return (
+        magic[:2] == b"PK"              # DOCX/ZIP
+        or magic == b"\xd0\xcf\x11\xe0"  # OLE2 .doc
+        or magic[:4] == b"{\\rt"         # RTF
+        or magic[:4] == b"{\rt"
+    )
+
+
+def tur_slug_for(tur_kodu: int) -> str:
+    """
+    tur_kodu için slug döndür.
+    Bilinmeyen kodlar (6, 17, 24, 25 vb.) → "diger_tur{tur_kodu}" olarak fallback.
+    """
+    info = MEVZUAT_TURLERI.get(tur_kodu)
+    if info:
+        return info["slug"]
+    return f"diger_tur{tur_kodu}"
+
+
+def tur_adi_for(tur_kodu: int) -> str:
+    """tur_kodu için Türkçe ad. Bilinmeyenler → 'Bilinmeyen Tür {tur_kodu}'."""
+    info = MEVZUAT_TURLERI.get(tur_kodu)
+    if info:
+        return info["ad"]
+    return f"Bilinmeyen Tur {tur_kodu}"
+
+
 # ─── HTTP ─────────────────────────────────────────────────────────────────────
-
-def extract_antiforgery_token(html: str) -> str:
-    """ASP.NET anti-forgery token'ı HTML'den çıkar."""
-    soup = BeautifulSoup(html, "html.parser")
-    inp = soup.find("input", {"name": "__RequestVerificationToken"})
-    if inp:
-        return inp.get("value", "")
-    # Meta tag olarak da gelebilir
-    meta = soup.find("meta", {"name": "RequestVerificationToken"})
-    if meta:
-        return meta.get("content", "")
-    return ""
-
 
 def build_session(warmup: bool = True) -> requests.Session:
     """HTTP session oluştur.
 
-    warmup=True : Ana sayfa GET → cookie + anti-forgery token al.
-                  DataTables POST yapacak session'lar için zorunlu.
-    warmup=False: PDF indiren inner worker thread'ler için — GET only, token gereksiz.
+    warmup=True : Ana sayfa GET → session cookie al (DataTables POST için).
+    warmup=False: PDF indiren inner worker thread'ler için — ek GET gereksiz.
+
+    Not: mevzuat.gov.tr DataTables API'si JSON body + session cookie ile çalışır.
+    Anti-forgery token gerekmez; MevzuatTur=0 + GenelArama=True tüm dokümanları döndürür.
     """
     s = requests.Session()
     s.headers.update({
@@ -507,28 +619,12 @@ def build_session(warmup: bool = True) -> requests.Session:
     adapter = HTTPAdapter(pool_connections=10, pool_maxsize=20)
     s.mount("https://", adapter)
     s.mount("http://", adapter)
-    s._mgvtr_token = ""  # token attribute
     if warmup:
         try:
-            r = s.get(BASE_URL + "/", timeout=20)
-            if r.status_code == 200:
-                s._mgvtr_token = extract_antiforgery_token(r.text)
+            s.get(BASE_URL + "/", timeout=20)
         except Exception:
             pass
     return s
-
-
-def refresh_token(session: requests.Session) -> str:
-    """Anti-forgery token'ı yenile (400/403 sonrası çağrılır)."""
-    try:
-        r = session.get(BASE_URL + "/", timeout=20)
-        if r.status_code == 200:
-            token = extract_antiforgery_token(r.text)
-            session._mgvtr_token = token
-            return token
-    except Exception:
-        pass
-    return ""
 
 
 def get_thread_session() -> requests.Session:
@@ -548,7 +644,8 @@ def safe_get(
     """Rate limiting + retry ile HTTP GET."""
     for attempt in range(1, MAX_RETRY + 1):
         try:
-            time.sleep(random.uniform(delay_min, delay_max))
+            if attempt > 1:
+                time.sleep(random.uniform(delay_min * 2, delay_max * 2))
             r = session.get(url, timeout=REQUEST_TIMEOUT, stream=stream)
             if r.status_code == 200:
                 return r
@@ -574,20 +671,20 @@ def safe_get(
 def safe_post(
     session: requests.Session,
     url: str,
-    data: dict,
+    body: dict,
     delay_min: float = DELAY_MIN,
     delay_max: float = DELAY_MAX,
 ) -> requests.Response | None:
-    """Rate limiting + retry ile HTTP POST."""
+    """Rate limiting + retry ile HTTP POST (JSON body)."""
     for attempt in range(1, MAX_RETRY + 1):
         try:
-            time.sleep(random.uniform(delay_min, delay_max))
-            r = session.post(url, data=data, timeout=REQUEST_TIMEOUT)
+            if attempt > 1:
+                time.sleep(random.uniform(delay_min * 2, delay_max * 2))
+            r = session.post(url, json=body, timeout=REQUEST_TIMEOUT)
             if r.status_code == 200:
                 return r
             elif r.status_code in (400, 403):
-                # Anti-forgery token hatası — caller yenileyecek
-                return r
+                return r  # caller 400 gelirse bağlantıyı yeniler
             elif r.status_code == 429:
                 wait = 20 * attempt
                 logger.warning(f"Rate limit (POST): {wait}s bekleniyor")
@@ -607,112 +704,166 @@ def safe_post(
 
 # ─── DataTables API ───────────────────────────────────────────────────────────
 
-def build_dt_request(tur_kodu: int, start: int, length: int, token: str, draw: int = 1) -> dict:
-    """DataTables server-side POST gövdesi oluştur."""
-    data = {
-        "draw":                       str(draw),
-        "start":                      str(start),
-        "length":                     str(length),
-        "search[value]":              "",
-        "search[regex]":              "false",
-        "order[0][column]":           "0",
-        "order[0][dir]":              "asc",
-        # mevzuat.gov.tr özel parametreler
-        "MevzuatTur":                 str(tur_kodu),
-        "AranacakIfade":              "",
-        "AranacakYer":                "1",
-        "TamCumle":                   "false",
-        "MevzuatNo":                  "",
-        "BaslangicTarihi":            "",
-        "BitisTarihi":                "",
-        "__RequestVerificationToken": token,
+def build_dt_body(start: int, length: int, draw: int = 1) -> dict:
+    """
+    mevzuat.gov.tr DataTables JSON request body — tüm dokümanlar sorgusu.
+
+    API detayları (bundle.min.js'den tersine mühendislik):
+      - Content-Type: application/json
+      - parameters.MevzuatTur: 0  (tüm türler — GenelArama=True ile birlikte çalışır)
+      - parameters.GenelArama: True  (tüm mevzuatı listele, tek sorguda 18,819 benzersiz dok)
+      - Anti-forgery token gerekmiyor
+
+    Eski yöntemde her tür ayrı sorgulanıyor, 27,864 naive toplam 9,045 overlap/duplicate
+    oluşturuyordu. Bu yöntemle tek sorguda 18,819 benzersiz doküman elde edilir.
+    """
+    return {
+        "draw":   draw,
+        "start":  start,
+        "length": length,
+        "search": {"value": "", "regex": False},
+        "order":  [{"column": 0, "dir": "asc"}],
+        "columns": [
+            {"data": col, "name": "", "searchable": True, "orderable": True,
+             "search": {"value": "", "regex": False}}
+            for col in _DT_COLUMNS
+        ],
+        "parameters": {
+            "AranacakIfade": "",
+            "AranacakYer":   "Baslik",
+            "TamCumle":      False,
+            "MevzuatTur":    0,       # 0 → tüm türler
+            "GenelArama":    True,    # True → genel listeleme modu
+        },
     }
-    for i, col in enumerate(_DT_COLUMNS):
-        data[f"columns[{i}][data]"]           = col
-        data[f"columns[{i}][name]"]           = ""
-        data[f"columns[{i}][searchable]"]     = "true"
-        data[f"columns[{i}][orderable]"]      = "true"
-        data[f"columns[{i}][search][value]"]  = ""
-        data[f"columns[{i}][search][regex]"]  = "false"
-    return data
 
 
-def fetch_tur_doc_list(session: requests.Session, tur_kodu: int, tur_adi: str) -> list[dict]:
+def fetch_all_doc_list(session: requests.Session) -> list[dict]:
     """
-    DataTables API'yi paginate ederek tüm dokümanları çek.
-    Anti-forgery token 400/403 dönünce otomatik yenilenir (1 kez).
-    Returns: [{doc_id, mevzuat_no, mevzuat_tertip, mevzuat_adi, rg_tarihi,
-               rg_sayisi, kabul_tarihi, pdf_url, tur_kodu}]
+    DataTables API'yi paginate ederek tüm 18,819 dokümanı tek sorguda çek.
+    MevzuatTur=0, GenelArama=True parametreleri kullanılır.
+
+    Her satırdaki row['mevzuatTur'] gerçek tür kodunu verir — bu kod
+    gruplamada ve out_dir seçiminde kullanılır.
+
+    JSON body ile çalışır — anti-forgery token gerekmez.
+    400/403 gelirse session'ı yenileyip 1 kez tekrar dener.
+
+    Returns: [{doc_id, mevzuat_no, mevzuat_tertip, mevzuat_adi, tur_kodu,
+               sorgu_tur_kodu, rg_tarihi, rg_sayisi, kabul_tarihi, pdf_url}]
     """
-    token   = getattr(session, "_mgvtr_token", "")
-    docs    = []
-    start   = 0
-    draw    = 1
-    total   = None  # ilk yanıtta öğrenilir
+    docs  = []
+    start = 0
+    draw  = 1
+    total = None
 
     while True:
-        req_data = build_dt_request(tur_kodu, start, PAGE_SIZE, token, draw)
-        r = safe_post(session, DATATABLE_URL, req_data)
+        # Sayfalama gecikmesi — 18,819 dok = 95 sayfa ardışık POST.
+        # Sunucu ~37. sayfada (7400) HTML döndürüyor → session expire sinyali.
+        # Her 10 sayfada bir ekstra 3-5s bekleme + her sayfada 0.8-1.5s ile çözülüyor.
+        if start > 0:
+            page_num = start // PAGE_SIZE
+            if page_num % 10 == 0:
+                time.sleep(random.uniform(3.0, 5.0))   # her 10 sayfada uzun mola
+            else:
+                time.sleep(random.uniform(0.8, 1.5))   # normal sayfalama aralığı
+        else:
+            time.sleep(random.uniform(0.1, 0.3))
+
+        body = build_dt_body(start, PAGE_SIZE, draw)
+        r    = safe_post(session, DATATABLE_URL, body)
 
         if r is None:
-            logger.error(f"  [TÜR {tur_kodu}] API yanıt vermedi (start={start})")
+            logger.error(f"  [GENEL] API yanıt vermedi (start={start})")
             break
 
-        # Token hatası: bir kez yenile
+        # 400/403: oturum yenile ve bir kez tekrar dene
         if r.status_code in (400, 403):
-            logger.info(f"  [TÜR {tur_kodu}] Anti-forgery token yenileniyor...")
-            new_token = refresh_token(session)
-            if not new_token:
-                logger.error(f"  [TÜR {tur_kodu}] Token yenilemesi başarısız, tür atlanıyor")
-                return []
-            token = new_token
+            logger.info(f"  [GENEL] HTTP {r.status_code}, session yenileniyor...")
+            try:
+                session.get(BASE_URL + "/", timeout=20)
+            except Exception:
+                pass
             draw += 1
-            req_data = build_dt_request(tur_kodu, start, PAGE_SIZE, token, draw)
-            r = safe_post(session, DATATABLE_URL, req_data)
+            body = build_dt_body(start, PAGE_SIZE, draw)
+            r    = safe_post(session, DATATABLE_URL, body)
             if r is None or r.status_code != 200:
-                logger.error(f"  [TÜR {tur_kodu}] Token yenilemesi sonrası da başarısız")
+                logger.error(f"  [GENEL] Session yenilemesi sonrası da başarısız")
                 return []
 
         try:
             payload = r.json()
         except Exception as e:
-            logger.error(f"  [TÜR {tur_kodu}] JSON parse hatası: {e}")
-            break
+            logger.warning(
+                f"  [GENEL] JSON parse hatası (start={start}): {e} "
+                f"| ilk 200 char: {r.text[:200]}"
+            )
+            # Sunucu HTML döndürdü — artan beklemeyle 3 kez retry
+            recovered = False
+            for retry_n in range(1, 4):
+                wait = 10 * retry_n
+                logger.info(f"  [GENEL] Session yenileniyor, {wait}s bekleniyor (retry {retry_n}/3)...")
+                try:
+                    time.sleep(wait)
+                    session.get(BASE_URL + "/", timeout=20)
+                except Exception:
+                    pass
+                draw += 1
+                body = build_dt_body(start, PAGE_SIZE, draw)
+                r2 = safe_post(session, DATATABLE_URL, body)
+                if r2 is None:
+                    continue
+                try:
+                    payload = r2.json()
+                    recovered = True
+                    logger.info(f"  [GENEL] Recovery başarılı (retry {retry_n})")
+                    break
+                except Exception:
+                    continue
+            if not recovered:
+                logger.error(f"  [GENEL] 3 retry sonrası da JSON hatası — listeleme durduruluyor")
+                break
 
         if total is None:
             total = payload.get("recordsTotal", 0)
-            logger.info(f"  [TÜR {tur_kodu}] {tur_adi}: toplam {total} doküman")
+            logger.info(f"  [GENEL] Toplam {total} doküman bulundu (GenelArama=True)")
 
         batch = payload.get("data", [])
         if not batch:
             break
 
         for row in batch:
-            no     = str(row.get("MevzuatNo", "")).strip()
-            tertip = str(row.get("MevzuatTertip", "5")).strip()
-            adi    = str(row.get("MevzuatAdi", "")).strip()
+            # API response field adları camelCase (bundle.js'den doğrulandı)
+            no     = str(row.get("mevzuatNo",   "")).strip()
+            tertip = str(row.get("mevzuatTertip", "5")).strip()
+            adi    = str(row.get("mevAdi",       "")).strip()
 
             if not no:
                 continue
 
-            doc_id = f"{tur_kodu}.{tertip}.{no}"
+            # row['mevzuatTur'] gerçek tür kodunu taşır — bu değer gruplama için kullanılır.
+            # sorgu_tur_kodu=0 (GenelArama) — debug/audit için saklanır.
+            row_tur = int(row.get("mevzuatTur", 0))
+
+            doc_id = f"{row_tur}.{tertip}.{no}"
             docs.append({
-                "doc_id":          doc_id,
-                "mevzuat_no":      no,
-                "mevzuat_tertip":  tertip,
-                "mevzuat_adi":     adi,
-                "tur_kodu":        tur_kodu,
-                "rg_tarihi":       parse_date_dmY(str(row.get("ResmiGazeteTarihi", ""))),
-                "rg_sayisi":       str(row.get("ResmiGazeteSayisi", "")).strip(),
-                "kabul_tarihi":    parse_date_dmY(str(row.get("KabulTarihi", ""))),
-                "pdf_url":         PDF_URL_FMT.format(tur=tur_kodu, tertip=tertip, no=no),
+                "doc_id":         doc_id,
+                "mevzuat_no":     no,
+                "mevzuat_tertip": tertip,
+                "mevzuat_adi":    adi,
+                "tur_kodu":       row_tur,
+                "sorgu_tur_kodu": 0,   # hangi sorgudan geldiği — GenelArama=True → 0
+                "rg_tarihi":      parse_date_dmY(str(row.get("resmiGazeteTarihi", ""))),
+                "rg_sayisi":      str(row.get("resmiGazeteSayisi", "")).strip(),
+                "kabul_tarihi":   parse_date_dmY(str(row.get("kabulTarih", ""))),
+                "pdf_url":        PDF_URL_FMT.format(tur=row_tur, tertip=tertip, no=no),
             })
 
         start += len(batch)
         draw  += 1
 
         if start % 1000 == 0 or start >= (total or 0):
-            logger.info(f"  [TÜR {tur_kodu}] {start}/{total} listelendi...")
+            logger.info(f"  [GENEL] {start}/{total} listelendi...")
 
         if start >= (total or 0):
             break
@@ -733,7 +884,7 @@ def download_doc(
     """
     Tek dokümanı indir.
     Önce PDF dener; 404 ise .doc formatına düşer.
-    Hash eşleşirse indirimez (skip).
+    Hash eşleşirse indirilmez (skip).
     Duplicate tespiti: aynı içerik farklı doc_id → duplicate sayılır.
 
     Returns: {"doc_id", "status", "format", "path", "bytes"}
@@ -747,8 +898,8 @@ def download_doc(
         return {"doc_id": doc_id, "status": "dry_run", "format": "-", "path": "", "bytes": 0}
 
     # Beklenen dosya yolları
-    pdf_path = out_dir / f"{tur}_{tertip}_{no}.pdf"
-    doc_path = out_dir / f"{tur}_{tertip}_{no}.doc"
+    pdf_path  = out_dir / f"{tur}_{tertip}_{no}.pdf"
+    doc_path  = out_dir / f"{tur}_{tertip}_{no}.doc"
     meta_path = out_dir / f"meta_{tur}_{tertip}_{no}.json"
 
     # Mevcut dosya varsa hash kontrolü
@@ -759,61 +910,135 @@ def download_doc(
                         "path": str(existing_path), "bytes": 0}
             break  # değişmiş → yeniden indir
 
-    # PDF dene
     pdf_url = doc["pdf_url"]
-    r = safe_get(session, pdf_url, delay_min=PDF_DELAY_MIN, delay_max=PDF_DELAY_MAX, stream=True)
 
-    fmt = None
-    out_path = None
+    fmt         = None
+    out_path    = None
+    part        = None
+    total_bytes = 0
+    digest      = None
+    _last_r     = None        # son HTTP response — failure sınıflandırması için
+    _last_first_bytes: bytes | None = None
 
+    def _stream(
+        response: requests.Response,
+        dest: Path,
+        check_pdf: bool,
+        validate_fn=None,
+    ) -> tuple[int, str] | None:
+        """Response'u parçalı yaz, SHA-256'yı aynı anda hesapla.
+        check_pdf=True  → %PDF magic byte kontrolü
+        validate_fn     → özel format doğrulama (örn. validate_doc)
+        İlk chunk kontrolü başarısız olursa None döner.
+        Returns (total_bytes, hex_digest) veya None."""
+        nonlocal _last_first_bytes
+        h       = hashlib.sha256()
+        total   = 0
+        first   = True
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            with open(dest, "wb") as fh:
+                for chunk in response.iter_content(chunk_size=65536):
+                    if not chunk:
+                        continue
+                    if first:
+                        first = False
+                        _last_first_bytes = chunk[:512]
+                        if check_pdf and not validate_pdf(chunk):
+                            return None
+                        if validate_fn and not validate_fn(chunk):
+                            return None
+                    fh.write(chunk)
+                    h.update(chunk)
+                    total += len(chunk)
+        except Exception:
+            dest.unlink(missing_ok=True)
+            raise
+        if total == 0:
+            dest.unlink(missing_ok=True)
+            return None
+        return total, h.hexdigest()
+
+    # PDF dene
+    r = safe_get(session, pdf_url, stream=True)
+    _last_r = r
     if r is not None:
-        content = r.content
-        if validate_pdf(content):
+        part = Path(str(pdf_path) + ".part")
+        result = _stream(r, part, check_pdf=True)
+        if result is not None:
+            total_bytes, digest = result
             fmt      = "pdf"
             out_path = pdf_path
         else:
-            # PDF URL 200 döndü ama içerik PDF değil (HTML hata sayfası vb.)
-            r = None
+            part.unlink(missing_ok=True)
+            part = None
 
     # PDF yoksa .doc dene
-    if r is None:
+    if out_path is None:
         doc_url = DOC_URL_FMT.format(tur=tur, tertip=tertip, no=no)
-        r2 = safe_get(session, doc_url, delay_min=PDF_DELAY_MIN, delay_max=PDF_DELAY_MAX, stream=True)
+        r2 = safe_get(session, doc_url, stream=True)
+        _last_r = r2
         if r2 is not None:
-            content  = r2.content
-            fmt      = "doc"
-            out_path = doc_path
-        else:
-            logger.warning(f"  PDF + DOC bulunamadı: {doc_id}")
-            return {"doc_id": doc_id, "status": "not_found", "format": "-", "path": "", "bytes": 0}
+            part = Path(str(doc_path) + ".part")
+            result = _stream(r2, part, check_pdf=False, validate_fn=validate_doc)
+            if result is not None:
+                total_bytes, digest = result
+                fmt      = "doc"
+                out_path = doc_path
+            else:
+                part.unlink(missing_ok=True)
+                part = None
 
-    if not content:
-        return {"doc_id": doc_id, "status": "empty", "format": fmt or "-", "path": "", "bytes": 0}
+    if out_path is None:
+        fail_status = classify_fetch_failure(_last_r, _last_first_bytes)
+        logger.warning(f"  {fail_status}: {doc_id}")
+        return {"doc_id": doc_id, "status": fail_status, "format": "-", "path": "", "bytes": 0}
 
-    # Atomik yazım: .part → rename
-    part = Path(str(out_path) + ".part")
-    try:
-        out_path.parent.mkdir(parents=True, exist_ok=True)
-        part.write_bytes(content)
-        part.replace(out_path)
-    except Exception as e:
-        logger.warning(f"  Yazma hatası {doc_id}: {e}")
-        if part.exists():
-            part.unlink()
-        return {"doc_id": doc_id, "status": "write_error", "format": fmt, "path": "", "bytes": 0}
-
-    # Hash kayıt — duplicate kontrolü
-    orig_path = hash_registry.check_and_register(out_path, doc_id, tur_slug)
+    # Duplicate kontrolü — rename'den ÖNCE, disk israfı olmaz
+    orig_path = hash_registry.check_part_and_register(part, out_path, doc_id, tur_slug, digest)
     if orig_path:
         logger.debug(f"  Duplicate: {doc_id} → {orig_path}")
-        return {"doc_id": doc_id, "status": "duplicate", "format": fmt,
-                "path": str(out_path), "bytes": len(content)}
+        part.unlink(missing_ok=True)
+        # Meta JSON yaz — farklı doc_id ama aynı içerik; downstream ETL doc_id'yi görmeli
+        _meta_dup = {
+            "doc_id":         doc_id,
+            "tur_kodu":       tur,
+            "tur_adi":        tur_adi_for(tur),
+            "tur_slug":       tur_slug,
+            "mevzuat_no":     no,
+            "mevzuat_tertip": tertip,
+            "mevzuat_adi":    doc["mevzuat_adi"],
+            "rg_tarihi":      doc.get("rg_tarihi"),
+            "rg_sayisi":      doc.get("rg_sayisi"),
+            "kabul_tarihi":   doc.get("kabul_tarihi"),
+            "format":         fmt,
+            "pdf_url":        pdf_url,
+            "boyut_byte":     total_bytes,
+            "indirme_tarihi": datetime.now().isoformat(),
+            "duplicate_of":   orig_path,
+        }
+        _mp = Path(str(meta_path) + ".part")
+        try:
+            _mp.write_text(json.dumps(_meta_dup, ensure_ascii=False, indent=2), "utf-8")
+            _mp.replace(meta_path)
+        except Exception:
+            _mp.unlink(missing_ok=True)
+        return {"doc_id": doc_id, "status": "duplicate", "format": fmt, "path": orig_path, "bytes": 0}
+
+    # Not duplicate — atomik rename
+    try:
+        part.replace(out_path)
+    except Exception as e:
+        logger.warning(f"  Rename hatası {doc_id}: {e}")
+        part.unlink(missing_ok=True)
+        hash_registry.deregister(doc_id, digest)   # registry rollback
+        return {"doc_id": doc_id, "status": "write_error", "format": fmt, "path": "", "bytes": 0}
 
     # Metadata — atomik yazım
     meta = {
         "doc_id":         doc_id,
         "tur_kodu":       tur,
-        "tur_adi":        MEVZUAT_TURLERI[tur]["ad"],
+        "tur_adi":        tur_adi_for(tur),
         "tur_slug":       tur_slug,
         "mevzuat_no":     no,
         "mevzuat_tertip": tertip,
@@ -823,7 +1048,7 @@ def download_doc(
         "kabul_tarihi":   doc.get("kabul_tarihi"),
         "format":         fmt,
         "pdf_url":        pdf_url,
-        "boyut_byte":     len(content),
+        "boyut_byte":     total_bytes,
         "indirme_tarihi": datetime.now().isoformat(),
     }
     meta_part = Path(str(meta_path) + ".part")
@@ -832,81 +1057,110 @@ def download_doc(
         meta_part.replace(meta_path)
     except Exception as e:
         logger.warning(f"  Meta yazma hatası {doc_id}: {e}")
-        if meta_part.exists():
-            meta_part.unlink()
+        meta_part.unlink(missing_ok=True)
 
     return {
         "doc_id": doc_id,
         "status": "ok",
         "format": fmt,
         "path":   str(out_path),
-        "bytes":  len(content),
+        "bytes":  total_bytes,
     }
 
 
-# ─── Tür İşleyici ─────────────────────────────────────────────────────────────
+# ─── Ana İşleyici ─────────────────────────────────────────────────────────────
 
-def isle_tur(
-    tur_kodu: int,
+def isle_tumu(
     checkpoint: Checkpoint,
     hash_registry: HashRegistry,
     removed_registry: RemovedDocsRegistry,
     dry_run: bool = False,
-    manifest_ttl_days: int = 7,
     doc_workers: int = DOC_WORKERS,
 ) -> dict:
     """
-    Tek bir mevzuat türünün tüm dokümanlarını indir.
-    Her tür kendi session'ını oluşturur (warmup=True, anti-forgery token alır).
+    Tüm mevzuat dokümanlarını tek sorguda (MevzuatTur=0, GenelArama=True) çek.
+
+    Akış:
+      1. fetch_all_doc_list() → taze liste (her run'da çekilir, TTL yok)
+      2. Eski manifest varsa diff için okunur (removed/restored tespiti)
+      3. Manifest her run sonunda atomik güncellenir
+      4. row['mevzuatTur'] koduna göre gruplama → doğru dizine
+      5. ThreadPoolExecutor(doc_workers) ile paralel PDF indirme
+      6. Checkpoint: listed_count + tur bazlı {listed, ok, skip, dup, no_file, ...}
     """
-    tur_info = MEVZUAT_TURLERI[tur_kodu]
-    tur_adi  = tur_info["ad"]
-    tur_slug = tur_info["slug"]
-    tur_dir  = DATA_DIR / tur_slug
-    tur_dir.mkdir(parents=True, exist_ok=True)
+    session = build_session(warmup=True)
 
-    manifest_path = tur_dir / "manifest.json"
+    # ── Listeleme ──────────────────────────────────────────────────────────────
+    logger.info("[GENEL] Tüm mevzuat listesi çekiliyor (MevzuatTur=0, GenelArama=True)...")
+    fresh_docs = fetch_all_doc_list(session)
 
-    # Manifest TTL kontrolü
-    docs = None
-    if manifest_path.exists():
-        try:
-            cached  = json.loads(manifest_path.read_text("utf-8"))
-            cekme   = datetime.fromisoformat(cached.get("cekme_tarihi", "2000-01-01"))
-            yas_gun = (datetime.now() - cekme).days
-            if yas_gun <= manifest_ttl_days:
-                docs = cached.get("docs")
-                logger.info(
-                    f"[TÜR] {tur_adi} — manifest önbellekten "
-                    f"({len(docs)} dok, {yas_gun}g önce)"
-                )
-            else:
-                docs = cached.get("docs")   # diff için önce bellekte tut
-                logger.info(
-                    f"[TÜR] {tur_adi} — manifest {yas_gun}g eski, "
-                    f"yenileniyor ({len(docs or [])} eski dok bellekte)"
-                )
-                manifest_path.unlink()
-        except Exception:
-            docs = None
+    if not fresh_docs:
+        logger.warning("[GENEL] Hiç doküman bulunamadı — indirme iptal.")
+        return {"doc_count": 0, "ok": 0, "skip": 0, "fail": 0}
 
-    if docs is None:
-        logger.info(f"[TÜR] {tur_adi} — liste çekiliyor (DataTables API)...")
-        session    = build_session(warmup=True)
-        fresh_docs = fetch_tur_doc_list(session, tur_kodu, tur_adi)
+    logger.info(f"[GENEL] {len(fresh_docs)} doküman listelendi, türlere göre gruplandırılıyor...")
 
-        if not fresh_docs:
-            logger.warning(f"  Doküman bulunamadı: {tur_adi}")
-            checkpoint.tur_atla(tur_kodu, "liste_bos")
-            return {"tur_kodu": tur_kodu, "doc_count": 0, "ok": 0, "skip": 0, "fail": 0}
+    # ── Türlere göre gruplama ─────────────────────────────────────────────────
+    # {tur_kodu: [doc, ...]}
+    tur_gruplari: dict[int, list[dict]] = {}
+    for doc in fresh_docs:
+        kodu = doc["tur_kodu"]
+        tur_gruplari.setdefault(kodu, []).append(doc)
 
-        # Atomik manifest yazım
+    logger.info(f"[GENEL] {len(tur_gruplari)} farklı tür kodu tespit edildi:")
+    for kodu, grup in sorted(tur_gruplari.items()):
+        logger.info(f"  [{kodu:2d}] {tur_adi_for(kodu):<45} {len(grup):5d} dok → {tur_slug_for(kodu)}/")
+
+    # ── Her tür için dizin + manifest ─────────────────────────────────────────
+    # Manifest: indirme öncesi yazılır; removed/restored tespiti burada yapılır.
+    tur_doc_map: dict[int, list[dict]] = {}   # indirilecek dokümanlar (manifest'ten sonra)
+
+    for tur_kodu, grup_docs in sorted(tur_gruplari.items()):
+        slug     = tur_slug_for(tur_kodu)
+        adi      = tur_adi_for(tur_kodu)
+        tur_dir  = DATA_DIR / slug
+        tur_dir.mkdir(parents=True, exist_ok=True)
+
+        manifest_path = tur_dir / "manifest.json"
+
+        # Eski manifest varsa diff için oku (removed/restored tespiti) — TTL yok
+        old_docs = None
+        if manifest_path.exists():
+            try:
+                cached   = json.loads(manifest_path.read_text("utf-8"))
+                old_docs = cached.get("docs", [])
+                logger.info(f"  [{tur_kodu:2d}] {adi} — eski manifest: {len(old_docs)} dok (diff için okundu)")
+            except Exception:
+                old_docs = None
+
+        # Removed / restored tespiti
+        old_ids   = {d["doc_id"] for d in (old_docs or [])}
+        fresh_ids = {d["doc_id"] for d in grup_docs}
+        fresh_map = {d["doc_id"]: d for d in grup_docs}
+
+        silinen = old_ids - fresh_ids
+        if silinen:
+            old_map = {d["doc_id"]: d for d in (old_docs or [])}
+            for sid in silinen:
+                d = old_map.get(sid, {})
+                removed_registry.record_removed(sid, slug, adi, d.get("mevzuat_adi", ""))
+                logger.info(f"  ⚠ Manifeste artık yok: {sid} ({adi})")
+
+        geri_gelenler = fresh_ids & {
+            did for did, state in removed_registry.state.items() if state == "removed"
+        }
+        for gid in geri_gelenler:
+            d = fresh_map.get(gid, {})
+            removed_registry.record_restored(gid, slug, adi, d.get("mevzuat_adi", ""))
+            logger.info(f"  ✓ Daha önce silinen döndü: {gid} ({adi})")
+
+        # Manifest atomik yazım
         if not dry_run:
             manifest_data = {
                 "tur_kodu":     tur_kodu,
-                "tur_adi":      tur_adi,
-                "tur_slug":     tur_slug,
-                "docs":         fresh_docs,
+                "tur_adi":      adi,
+                "tur_slug":     slug,
+                "docs":         grup_docs,
                 "cekme_tarihi": datetime.now().isoformat(),
             }
             manifest_tmp = Path(str(manifest_path) + ".tmp")
@@ -915,55 +1169,56 @@ def isle_tur(
             )
             manifest_tmp.replace(manifest_path)
 
-        # Removed / restored tespiti
-        old_ids   = {d["doc_id"] for d in (docs or [])}
-        fresh_ids = {d["doc_id"] for d in fresh_docs}
-        fresh_map = {d["doc_id"]: d for d in fresh_docs}
+        tur_doc_map[tur_kodu] = grup_docs
 
-        silinen = old_ids - fresh_ids
-        if silinen:
-            old_map = {d["doc_id"]: d for d in (docs or [])}
-            for sid in silinen:
-                d = old_map.get(sid, {})
-                removed_registry.record_removed(sid, tur_slug, tur_adi, d.get("mevzuat_adi", ""))
-                logger.info(f"  ⚠ Manifeste artık yok: {sid}")
+    # ── PDF'leri paralel indir (tüm türler birlikte) ──────────────────────────
+    # Tüm dokümanlar single pool'a verilir; out_dir doc['tur_kodu']'ndan dinamik belirlenir.
+    # Granüler status kategorileri
+    _STATUS_KEYS = ["ok", "skip", "duplicate", "no_file", "maintenance",
+                    "html_error", "blocked", "invalid_response",
+                    "failed", "write_error", "empty", "dry_run"]
 
-        geri_gelenler = fresh_ids & {
-            did for did, state in removed_registry.state.items() if state == "removed"
-        }
-        for gid in geri_gelenler:
-            d = fresh_map.get(gid, {})
-            removed_registry.record_restored(gid, tur_slug, tur_adi, d.get("mevzuat_adi", ""))
-            logger.info(f"  ✓ Daha önce silinen döndü: {gid}")
+    sonuclar: dict[str, int] = {k: 0 for k in _STATUS_KEYS}
+    toplam_byte  = 0
+    sonuc_lock   = Lock()
 
-        docs = fresh_docs
-
-    # PDF'leri paralel indir
-    sonuclar = {
-        "ok": 0, "skip": 0, "duplicate": 0,
-        "failed": 0, "write_error": 0, "not_found": 0,
-        "empty": 0, "dry_run": 0,
+    # Tür bazlı sayaçlar — listed ayrıca tutulur
+    tur_sayaclar: dict[int, dict] = {
+        kodu: {"listed": len(docs), **{k: 0 for k in _STATUS_KEYS}, "byte": 0}
+        for kodu, docs in tur_doc_map.items()
     }
-    toplam_byte = 0
-    sonuc_lock  = Lock()
 
-    def _indir(doc):
+    # Tüm dokümanları düz liste hâline getir (tur_kodu→out_dir bilgisiyle)
+    tum_docs = []
+    for tur_kodu, grup_docs in tur_doc_map.items():
+        slug    = tur_slug_for(tur_kodu)
+        out_dir = DATA_DIR / slug
+        for doc in grup_docs:
+            tum_docs.append((doc, out_dir, slug))
+
+    toplam = len(tum_docs)
+    logger.info(f"[GENEL] {toplam} doküman indiriliyor ({doc_workers} paralel worker)...")
+
+    def _indir(gorev: tuple) -> tuple:
+        doc, out_dir, slug = gorev
         try:
             s = get_thread_session()
-            return download_doc(s, doc, tur_dir, hash_registry, tur_slug, dry_run=dry_run)
+            sonuc = download_doc(s, doc, out_dir, hash_registry, slug, dry_run=dry_run)
         except Exception as e:
             logger.error(f"  İç hata {doc.get('doc_id', '?')}: {e}")
-            return {"doc_id": doc.get("doc_id", "?"), "status": "failed",
-                    "format": "?", "path": "", "bytes": 0}
+            sonuc = {"doc_id": doc.get("doc_id", "?"), "status": "failed",
+                     "format": "?", "path": "", "bytes": 0}
+        return sonuc, doc["tur_kodu"]
 
-    with ThreadPoolExecutor(max_workers=doc_workers) as inner:
-        futures = {inner.submit(_indir, doc): doc for doc in docs}
+    with ThreadPoolExecutor(max_workers=doc_workers) as pool:
+        futures = {pool.submit(_indir, gorev): gorev for gorev in tum_docs}
         for i, future in enumerate(as_completed(futures), 1):
             try:
-                sonuc = future.result()
+                sonuc, tur_kodu = future.result()
             except Exception as e:
                 logger.error(f"  Future hatası: {e}")
-                sonuc = {"status": "failed", "bytes": 0}
+                sonuc    = {"status": "failed", "bytes": 0}
+                tur_kodu = 0
             status = sonuc.get("status", "failed")
             with sonuc_lock:
                 if status in sonuclar:
@@ -971,34 +1226,59 @@ def isle_tur(
                 else:
                     sonuclar["failed"] += 1
                 toplam_byte += sonuc.get("bytes", 0)
+                if tur_kodu in tur_sayaclar:
+                    tc = tur_sayaclar[tur_kodu]
+                    if status in tc:
+                        tc[status] += 1
+                    else:
+                        tc["failed"] += 1
+                    tc["byte"] += sonuc.get("bytes", 0)
 
             if i % 100 == 0:
                 logger.info(
-                    f"  [{i}/{len(docs)}] {tur_adi[:40]} — "
+                    f"  [{i}/{toplam}] toplam — "
                     f"ok:{sonuclar['ok']} skip:{sonuclar['skip']} "
-                    f"dup:{sonuclar['duplicate']} yok:{sonuclar['not_found']} "
+                    f"dup:{sonuclar['duplicate']} yok:{sonuclar['no_file']} "
                     f"err:{sonuclar['failed'] + sonuclar['write_error']}"
                 )
 
-    checkpoint.tur_tamamla(tur_kodu, sonuclar["ok"], toplam_byte)
+            if i % FLUSH_EVERY == 0:
+                hash_registry.flush()
+
+    # ── Checkpoint güncelle ────────────────────────────────────────────────────
+    tur_stats = {}
+    for tur_kodu, tc in tur_sayaclar.items():
+        slug = tur_slug_for(tur_kodu)
+        tur_stats[slug] = {
+            "tur_kodu":        tur_kodu,
+            "listed":          tc["listed"],
+            "ok":              tc["ok"],
+            "skip":            tc["skip"],
+            "duplicate":       tc["duplicate"],
+            "no_file":         tc["no_file"],
+            "maintenance":     tc["maintenance"],
+            "html_error":      tc["html_error"],
+            "blocked":         tc["blocked"],
+            "invalid_response": tc["invalid_response"],
+            "failed":          tc["failed"] + tc["write_error"],
+            "byte":            tc["byte"],
+        }
+
+    checkpoint.guncelle(
+        listed_count = len(fresh_docs),
+        tur_stats    = tur_stats,
+        toplam_byte  = toplam_byte,
+        tamamlandi   = True,
+    )
 
     mb      = round(toplam_byte / 1024 / 1024, 1)
     err_top = sonuclar["failed"] + sonuclar["write_error"] + sonuclar["empty"]
-    dup_str = f" dup:{sonuclar['duplicate']}" if sonuclar["duplicate"] else ""
-    nf_str  = f" yok:{sonuclar['not_found']}" if sonuclar["not_found"] else ""
-    err_str = f" err:{err_top}" if err_top else ""
-    logger.info(
-        f"  ✓ {tur_adi}: {len(docs)} dok | "
-        f"ok:{sonuclar['ok']} skip:{sonuclar['skip']}"
-        f"{dup_str}{nf_str}{err_str} | {mb} MB"
-    )
-
     return {
-        "tur_kodu":  tur_kodu,
-        "doc_count": len(docs),
+        "doc_count": toplam,
         **sonuclar,
         "fail": err_top,
         "mb":   mb,
+        "tur_sayaclar": tur_sayaclar,
     }
 
 
@@ -1006,19 +1286,16 @@ def isle_tur(
 
 def main():
     parser = argparse.ArgumentParser(description="Specter.ai — mevzuat.gov.tr Downloader")
-    parser.add_argument(
-        "--tur",
-        type=str, default=None,
-        help=f"İndirilecek tür(ler), slug ile virgülle ayrılmış. "
-             f"Geçerli değerler: {', '.join(SLUG_TO_KOD)}"
-    )
-    parser.add_argument("--limit",            type=int,   default=None,  help="Test için max tür sayısı")
-    parser.add_argument("--workers",          type=int,   default=2,     help="Paralel tür thread (varsayılan 2)")
-    parser.add_argument("--doc-workers",      type=int,   default=DOC_WORKERS, help=f"Tür içi paralel PDF (varsayılan {DOC_WORKERS})")
-    parser.add_argument("--delay-factor",     type=float, default=1.0,   help="Gecikme çarpanı (1.0=normal, 0.8=hızlı)")
-    parser.add_argument("--manifest-ttl-days",type=int,   default=7,     help="Manifest önbellek süresi gün (varsayılan 7)")
-    parser.add_argument("--dry-run",          action="store_true",       help="İndirmeden listele")
-    parser.add_argument("--reset",            action="store_true",       help="Checkpoint sıfırla")
+    parser.add_argument("--doc-workers",       type=int,   default=DOC_WORKERS,
+                        help=f"Paralel PDF indirme thread sayısı (varsayılan {DOC_WORKERS})")
+    parser.add_argument("--delay-factor",      type=float, default=1.0,
+                        help="Gecikme çarpanı (1.0=normal, 0.8=hızlı)")
+    parser.add_argument("--dry-run",           action="store_true",
+                        help="İndirmeden listele")
+    parser.add_argument("--resume",            action="store_true",
+                        help="Checkpoint'te tamamlananı atla (önceki başarılı run'ı tekrar etme)")
+    parser.add_argument("--reset",             action="store_true",
+                        help="Checkpoint sıfırla")
     args = parser.parse_args()
 
     # Delay factor uygula
@@ -1041,116 +1318,85 @@ def main():
     hash_registry    = HashRegistry(HASH_REGISTRY_FILE)
     removed_registry = RemovedDocsRegistry(REMOVED_DOCS_FILE)
 
-    # Tür listesini belirle
-    if args.tur:
-        sluglar = [s.strip() for s in args.tur.split(",")]
-        secilen = []
-        for s in sluglar:
-            if s not in SLUG_TO_KOD:
-                logger.error(f"Bilinmeyen tür: '{s}'. Geçerliler: {', '.join(SLUG_TO_KOD)}")
-                return
-            secilen.append(SLUG_TO_KOD[s])
-        tur_listesi = secilen
-    else:
-        tur_listesi = list(MEVZUAT_TURLERI.keys())
-
-    if args.limit:
-        tur_listesi = tur_listesi[:args.limit]
-
-    dw  = args.doc_workers
-    ttl = args.manifest_ttl_days
-
     logger.info("=" * 65)
     logger.info(f"  Specter.ai — mevzuat.gov.tr Downloader")
-    logger.info(f"  Tür thread     : {args.workers}  |  PDF thread/tür: {dw}")
+    logger.info(f"  Sorgu modu     : MevzuatTur=0, GenelArama=True (18,819 benzersiz dok)")
+    logger.info(f"  PDF thread     : {args.doc_workers}")
     logger.info(f"  Gecikme        : liste {DELAY_MIN}-{DELAY_MAX}s  |  PDF {PDF_DELAY_MIN}-{PDF_DELAY_MAX}s"
                 + (f"  (factor={args.delay_factor})" if args.delay_factor != 1.0 else ""))
     logger.info(f"  Çıktı dizini   : {DATA_DIR.resolve()}")
-    logger.info(f"  Manifest TTL   : {ttl} gün")
     logger.info(f"  Dry-run        : {args.dry_run}")
-    logger.info(f"  İşlenecek türler ({len(tur_listesi)}):")
-    for k in tur_listesi:
-        logger.info(f"    [{k:2d}] {MEVZUAT_TURLERI[k]['ad']}")
     logger.info("=" * 65)
+
+    # --resume: daha önce tamamlandıysa çalıştırma
+    if args.resume and checkpoint.tamamlandi_mi():
+        logger.info(
+            "  Checkpoint'te tamamlandi=True — indirme zaten bitti. "
+            "--resume aktif, çıkılıyor. (Yeniden indirmek için --reset kullanın.)"
+        )
+        return
 
     if args.dry_run:
         logger.info("DRY RUN — dokümanlar listeleniyor, indirilmiyor")
         session = build_session(warmup=True)
-        for tur_kodu in tur_listesi[:3]:
-            tur_info = MEVZUAT_TURLERI[tur_kodu]
-            docs = fetch_tur_doc_list(session, tur_kodu, tur_info["ad"])
-            logger.info(f"\n{tur_info['ad']}: {len(docs)} doküman")
-            for d in docs[:3]:
-                logger.info(f"  {d['doc_id']} — {d['mevzuat_adi'][:70]} | RG: {d['rg_tarihi']}")
+        docs    = fetch_all_doc_list(session)
+        logger.info(f"\nToplam {len(docs)} doküman listelendi")
+        # Tür bazlı özet
+        tur_sayim: dict[int, int] = {}
+        for d in docs:
+            tur_sayim[d["tur_kodu"]] = tur_sayim.get(d["tur_kodu"], 0) + 1
+        for kodu, sayi in sorted(tur_sayim.items()):
+            logger.info(f"  [{kodu:2d}] {tur_adi_for(kodu):<45} {sayi:5d} dok")
+        logger.info("\nİlk 5 doküman:")
+        for d in docs[:5]:
+            logger.info(f"  {d['doc_id']} — {d['mevzuat_adi'][:70]} | RG: {d['rg_tarihi']}")
         return
 
-    tur_sonuclari = []
-
-    if args.workers == 1:
-        for i, tur_kodu in enumerate(tur_listesi, 1):
-            sonuc = isle_tur(
-                tur_kodu, checkpoint, hash_registry, removed_registry,
-                dry_run=args.dry_run, manifest_ttl_days=ttl, doc_workers=dw
-            )
-            tur_sonuclari.append(sonuc)
-            if i % FLUSH_EVERY == 0:
-                hash_registry.flush()
-    else:
-        with ThreadPoolExecutor(max_workers=args.workers) as executor:
-            futures = {
-                executor.submit(
-                    isle_tur, k, checkpoint, hash_registry, removed_registry,
-                    args.dry_run, ttl, dw
-                ): k
-                for k in tur_listesi
-            }
-            for i, future in enumerate(as_completed(futures), 1):
-                tur_kodu = futures[future]
-                try:
-                    sonuc = future.result()
-                    tur_sonuclari.append(sonuc)
-                except Exception as e:
-                    logger.error(f"Thread hatası {MEVZUAT_TURLERI[tur_kodu]['ad']}: {e}")
-                if i % FLUSH_EVERY == 0:
-                    hash_registry.flush()
+    sonuc = isle_tumu(
+        checkpoint, hash_registry, removed_registry,
+        dry_run=args.dry_run,
+        doc_workers=args.doc_workers,
+    )
 
     # Garantili son flush
     hash_registry.flush()
 
     # Konsolide rapor
-    toplam_ok      = sum(s.get("ok",         0) for s in tur_sonuclari)
-    toplam_skip    = sum(s.get("skip",        0) for s in tur_sonuclari)
-    toplam_dup     = sum(s.get("duplicate",   0) for s in tur_sonuclari)
-    toplam_nf      = sum(s.get("not_found",   0) for s in tur_sonuclari)
-    toplam_fail    = sum(s.get("fail",        0) for s in tur_sonuclari)
-    toplam_mb      = sum(s.get("mb",          0) for s in tur_sonuclari)
-    stats          = checkpoint.stats
+    stats = checkpoint.stats
 
     logger.info("")
     logger.info("=" * 65)
-    logger.info(f"  ✅ İNDİRME TAMAMLANDI")
-    logger.info(f"  İşlenen tür     : {len(tur_sonuclari)}")
-    logger.info(f"  Atlanan tür     : {stats['atlanan']}")
+    logger.info(f"  INDIRME TAMAMLANDI")
+    logger.info(f"  Sorgu modu     : MevzuatTur=0, GenelArama=True")
+    logger.info(f"  Toplam listelenen: {sonuc.get('doc_count', 0):,}")
     logger.info(f"  ─────────────────────────────────────────")
-    logger.info(f"  İndirilen (ok)  : {toplam_ok:,}")
-    logger.info(f"  Atlanan (skip)  : {toplam_skip:,}")
-    logger.info(f"  Duplicate       : {toplam_dup:,}")
-    logger.info(f"  PDF bulunamadı  : {toplam_nf:,}")
-    logger.info(f"  Toplam boyut    : {toplam_mb:.1f} MB")
+    logger.info(f"  İndirilen (ok)  : {sonuc.get('ok', 0):,}")
+    logger.info(f"  Atlanan (skip)  : {sonuc.get('skip', 0):,}")
+    logger.info(f"  Duplicate       : {sonuc.get('duplicate', 0):,}")
+    logger.info(f"  Dosya yok       : {sonuc.get('no_file', 0):,}")
+    logger.info(f"  Bakım (503)     : {sonuc.get('maintenance', 0):,}")
+    logger.info(f"  HTML hata       : {sonuc.get('html_error', 0):,}")
+    logger.info(f"  Engellendi      : {sonuc.get('blocked', 0):,}")
+    logger.info(f"  Geçersiz yanıt  : {sonuc.get('invalid_response', 0):,}")
+    logger.info(f"  Toplam boyut    : {sonuc.get('mb', 0):.1f} MB")
     logger.info(f"  ─────────────────────────────────────────")
-    logger.info(f"  Başarısız       : {toplam_fail:,}")
+    logger.info(f"  Başarısız       : {sonuc.get('fail', 0):,}")
     if removed_registry.removed_count:
-        logger.info(f"  ⚠ Silinen dok.  : {removed_registry.removed_count} (arşivde)")
+        logger.info(f"  Silinen dok.    : {removed_registry.removed_count} (arşivde)")
     if removed_registry.restored_count:
-        logger.info(f"  ✓ Geri dönen    : {removed_registry.restored_count}")
+        logger.info(f"  Geri dönen      : {removed_registry.restored_count}")
     logger.info(f"  ─────────────────────────────────────────")
+
     # Tür bazlı özet
-    for s in sorted(tur_sonuclari, key=lambda x: -x.get("ok", 0)):
-        tur_adi = MEVZUAT_TURLERI.get(s["tur_kodu"], {}).get("ad", str(s["tur_kodu"]))
-        nf_s    = f" yok:{s.get('not_found', 0)}" if s.get("not_found") else ""
+    tur_sayaclar = sonuc.get("tur_sayaclar", {})
+    for tur_kodu, tc in sorted(tur_sayaclar.items()):
+        adi   = tur_adi_for(tur_kodu)
+        slug  = tur_slug_for(tur_kodu)
+        nf_s  = f" yok:{tc.get('no_file', 0)}" if tc.get("no_file") else ""
+        dup_s = f" dup:{tc.get('duplicate', 0)}" if tc.get("duplicate") else ""
         logger.info(
-            f"  [{s['tur_kodu']:2d}] {tur_adi:<40} "
-            f"ok:{s.get('ok', 0):5d} skip:{s.get('skip', 0):5d}{nf_s}"
+            f"  [{tur_kodu:2d}] {adi:<40} "
+            f"ok:{tc.get('ok', 0):5d} skip:{tc.get('skip', 0):5d}{dup_s}{nf_s}  → {slug}/"
         )
     logger.info("=" * 65)
 

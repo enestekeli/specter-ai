@@ -105,7 +105,12 @@ python scrapers/mevzuatgovtr_downloader.py --limit 3 --dry-run
 | `--manifest-ttl-days` | 7 | Manifest önbellek süresi |
 | `--limit` | — | İlk N tür (test) |
 | `--dry-run` | — | İndirmeden listele |
+| `--resume` | — | Checkpoint'te tamamlanan türleri atla (büyük indirmeye devam için) |
 | `--reset` | — | Checkpoint sıfırla |
+
+> **Mod seçimi:**
+> - **İlk indirme / resume:** `--resume` ile tamamlanan türler tamamen atlanır (hızlı).
+> - **Incremental refresh:** `--resume` olmadan çalıştır — her tür işlenir, manifest TTL dolmuşsa liste yenilenir, dosya bazında hash dedup yeni/değişen belgeleri yakalar.
 
 **Geçerli `--tur` değerleri:**
 `kanun`, `tuzuk`, `yonetmelik`, `khk`, `mulga_kanun`, `kurum_yonetmeligi`,
