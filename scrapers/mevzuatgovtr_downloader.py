@@ -50,6 +50,7 @@ BASE_URL            = "https://www.mevzuat.gov.tr"
 DATATABLE_URL       = BASE_URL + "/Anasayfa/MevzuatDatatable"
 PDF_URL_FMT         = BASE_URL + "/MevzuatMetin/{tur}.{tertip}.{no}.pdf"
 DOC_URL_FMT         = BASE_URL + "/MevzuatMetin/{tur}.{tertip}.{no}.doc"
+BROWSE_URL_FMT      = BASE_URL + "/mevzuat?MevzuatNo={no}&MevzuatTur={tur}&MevzuatTertip={tertip}"
 
 DATA_DIR            = Path("data/raw/mevzuatgovtr")
 CHECKPOINT_FILE     = Path("data/registry/.checkpoint_mevzuatgovtr.json")
@@ -888,6 +889,12 @@ def fetch_all_doc_list(session: requests.Session) -> list[dict]:
             doc_id     = f"{row_tur}.{tertip}.{no}"
             _url_raw   = row.get("url")
             browse_rel = str(_url_raw).strip() if _url_raw else ""
+            # url alanı null olan satırlar için mevzuatNo/Tur/Tertip'ten standart
+            # browse URL'ini oluşturuyoruz — subfolder'lı dosyalar buradan bulunur.
+            if browse_rel:
+                browse_url_val = BASE_URL + "/" + browse_rel
+            else:
+                browse_url_val = BROWSE_URL_FMT.format(tur=row_tur, tertip=tertip, no=no)
             docs.append({
                 "doc_id":         doc_id,
                 "mevzuat_no":     no,
@@ -899,7 +906,7 @@ def fetch_all_doc_list(session: requests.Session) -> list[dict]:
                 "rg_sayisi":      str(row.get("resmiGazeteSayisi", "")).strip(),
                 "kabul_tarihi":   parse_date_dmY(str(row.get("kabulTarih", ""))),
                 "pdf_url":        PDF_URL_FMT.format(tur=row_tur, tertip=tertip, no=no),
-                "browse_url":     (BASE_URL + "/" + browse_rel) if browse_rel else "",
+                "browse_url":     browse_url_val,
             })
 
         start += len(batch)
