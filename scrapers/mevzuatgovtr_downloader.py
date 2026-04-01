@@ -906,15 +906,33 @@ def fetch_all_doc_list(session: requests.Session) -> list[dict]:
                 continue          # mevzuatTur null — veri anomalisi, atla
             row_tur = int(_tur_raw)
 
-            doc_id     = f"{row_tur}.{tertip}.{no}"
-            _url_raw   = row.get("url")
-            browse_rel = str(_url_raw).strip() if _url_raw else ""
-            # url alanı null olan satırlar için mevzuatNo/Tur/Tertip'ten standart
-            # browse URL'ini oluşturuyoruz — subfolder'lı dosyalar buradan bulunur.
-            if browse_rel:
-                browse_url_val = BASE_URL + "/" + browse_rel
-            else:
+            doc_id   = f"{row_tur}.{tertip}.{no}"
+            _url_raw = row.get("url")
+            url_str  = str(_url_raw).strip() if _url_raw else ""
+
+            # API 'url' alanı tür'e göre farklı anlam taşır:
+            #   • Tur 22 (CB Genelgesi) gibi bazı türler → tam PDF/DOC linki
+            #     örn: "https://.../MevzuatMetin/CumhurbaskanligiGenelgeleri/20260203-2.pdf"
+            #   • Tur 7/9 gibi çoğu tür → relative browse sayfası URL'i
+            #     örn: "mevzuat?MevzuatNo=8846&MevzuatTur=9&MevzuatTertip=5"
+            #   • Bazı tur 7 satırları → null
+            #
+            # direct_url : doğrudan indirilebilir dosya linki (varsa)
+            # browse_url : browse sayfası; gerçek linki buradan çekeriz
+            _DIRECT_EXT_RE = re.compile(r'\.(pdf|doc)$', re.IGNORECASE)
+            if url_str and url_str.lower().startswith("http") and _DIRECT_EXT_RE.search(url_str):
+                direct_url    = url_str
                 browse_url_val = BROWSE_URL_FMT.format(tur=row_tur, tertip=tertip, no=no)
+            elif url_str and url_str.lower().startswith("http"):
+                direct_url    = ""
+                browse_url_val = url_str   # tam URL — olduğu gibi kullan
+            elif url_str:
+                direct_url    = ""
+                browse_url_val = BASE_URL + "/" + url_str   # relative → tam yap
+            else:
+                direct_url    = ""
+                browse_url_val = BROWSE_URL_FMT.format(tur=row_tur, tertip=tertip, no=no)
+
             docs.append({
                 "doc_id":         doc_id,
                 "mevzuat_no":     no,
@@ -926,6 +944,7 @@ def fetch_all_doc_list(session: requests.Session) -> list[dict]:
                 "rg_sayisi":      str(row.get("resmiGazeteSayisi", "")).strip(),
                 "kabul_tarihi":   parse_date_dmY(str(row.get("kabulTarih", ""))),
                 "pdf_url":        PDF_URL_FMT.format(tur=row_tur, tertip=tertip, no=no),
+                "direct_url":     direct_url,    # API'den gelen tam dosya URL'i (tur 22 vb.)
                 "browse_url":     browse_url_val,
             })
 
@@ -1058,6 +1077,27 @@ def download_doc(
             else:
                 part.unlink(missing_ok=True)
                 part = None
+
+    # API direct_url — tur 22 (CB Genelgesi) gibi türlerde 'url' alanı
+    # doğrudan PDF/DOC linki taşır; PDF_URL_FMT formatından farklı subfolder kullanır.
+    if out_path is None and doc.get("direct_url"):
+        d_url = doc["direct_url"]
+        d_ext_m = re.search(r'\.(pdf|doc)$', d_url, re.IGNORECASE)
+        d_ext   = d_ext_m.group(1).lower() if d_ext_m else "pdf"
+        d_path  = pdf_path if d_ext == "pdf" else doc_path
+        d_part  = Path(str(d_path) + ".part")
+        r_d = safe_get(session, d_url, stream=True)
+        _last_r = r_d
+        if r_d is not None and r_d.status_code == 200:
+            result = _stream(r_d, d_part, check_pdf=(d_ext == "pdf"),
+                             validate_fn=None if d_ext == "pdf" else validate_doc)
+            if result is not None:
+                total_bytes, digest = result
+                fmt      = d_ext
+                out_path = d_path
+                part     = d_part
+            else:
+                d_part.unlink(missing_ok=True)
 
     # Browse page fallback — bazı belgeler (eski Tebliğ vb.) farklı subfolder'da saklanır.
     # Örn: /MevzuatMetin/9.5.8846.pdf yerine /MevzuatMetin/yonetmelik/9.5.8846.pdf
