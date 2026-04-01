@@ -518,9 +518,15 @@ def validate_pdf(data: bytes) -> bool:
     return data[:4] == b"%PDF"
 
 
-# Browse sayfasındaki PDF/DOC linklerini yakalar: href="...MevzuatMetin/...pdf"
+# Browse sayfasındaki linkleri yakalar — iki pattern:
+#   1. MevzuatMetin doğrudan dosya: href="...MevzuatMetin/...pdf|doc"
+#   2. GeneratePdf on-the-fly PDF:  href="...GeneratePdf?..."
 BROWSE_LINK_RE = re.compile(
     r'href=["\']([^"\']*MevzuatMetin[^"\']+\.(pdf|doc))["\']',
+    re.IGNORECASE,
+)
+GENERATE_PDF_RE = re.compile(
+    r'href=["\']([^"\']*GeneratePdf[^"\']*)["\']',
     re.IGNORECASE,
 )
 
@@ -529,6 +535,10 @@ def fetch_browse_links(session: requests.Session, browse_url: str) -> list[tuple
     """
     Browse sayfasını çek, PDF/DOC indirme linklerini döndür.
     Returns: [(url, ext), ...] — ext "pdf" veya "doc"
+
+    Öncelik sırası:
+      1. MevzuatMetin doğrudan dosya linkleri (PDF veya DOC)
+      2. GeneratePdf linkleri — sadece doğrudan link bulunamazsa denenir
     """
     if not browse_url:
         return []
@@ -536,11 +546,21 @@ def fetch_browse_links(session: requests.Session, browse_url: str) -> list[tuple
         r = session.get(browse_url, timeout=REQUEST_TIMEOUT)
         if r.status_code != 200:
             return []
-        links = []
+        links: list[tuple[str, str]] = []
+
+        # 1. MevzuatMetin doğrudan dosya linkleri
         for href, ext in BROWSE_LINK_RE.findall(r.text):
             if not href.startswith("http"):
                 href = BASE_URL + href
             links.append((href, ext.lower()))
+
+        # 2. GeneratePdf — sadece doğrudan link bulunamazsa (on-the-fly PDF)
+        if not links:
+            for href in GENERATE_PDF_RE.findall(r.text):
+                if not href.startswith("http"):
+                    href = BASE_URL + href
+                links.append((href, "pdf"))
+
         return links
     except Exception:
         return []
