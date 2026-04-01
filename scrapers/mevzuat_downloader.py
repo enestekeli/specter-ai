@@ -478,7 +478,7 @@ def download_doc(
     # Zaten indirilmiş mi? Hash ile içerik değişikliği kontrolü.
     for ext in (".pdf", ".html"):
         existing = kurum_dir / f"{doc_id}{ext}"
-        if existing.exists() and existing.stat().st_size > 5000:
+        if existing.exists() and existing.stat().st_size > 0:
             if not hash_registry.has_changed(existing, doc_id):
                 return {
                     "doc_id": doc_id, "status": "skip",
@@ -534,7 +534,7 @@ def download_doc(
             logger.debug(f"Duplicate PDF {doc_id} → orijinal: {orig}")
             part_path.unlink()
             return {"doc_id": doc_id, "status": "duplicate", "format": "pdf", "path": orig, "bytes": toplam_byte}
-        part_path.rename(out_path)
+        part_path.replace(out_path)  # replace() hedef varsa üzerine yazar (Windows safe)
 
         fmt = "pdf"
 
@@ -565,7 +565,7 @@ def download_doc(
             logger.debug(f"Duplicate HTML {doc_id} → orijinal: {orig}")
             part_path.unlink()
             return {"doc_id": doc_id, "status": "duplicate", "format": "html", "path": orig, "bytes": toplam_byte}
-        part_path.rename(out_path)
+        part_path.replace(out_path)  # replace() hedef varsa üzerine yazar (Windows safe)
 
         # Düz metin de çıkar (.txt) — ETL için hızlı erişim — atomik yazım
         txt_path = kurum_dir / f"{doc_id}.txt"
@@ -630,8 +630,9 @@ class HashRegistry:
     """
 
     def __init__(self, path: Path):
-        self.path = path
-        self.lock = Lock()
+        self.path       = path
+        self.lock       = Lock()        # dict operasyonları için
+        self._file_lock = Lock()        # dosya I/O için — ayrı lock, deadlock yok
         self.data: dict[str, dict] = {}       # hash  → meta
         self.doc_index: dict[str, str] = {}   # doc_id → hash
         self._load()
@@ -657,16 +658,18 @@ class HashRegistry:
             pass
 
     def _save(self):
-        """Atomik yazım: .tmp dosyasına yaz, sonra replace — crash-safe."""
-        tmp = Path(str(self.path) + ".tmp")
-        tmp.write_text(
-            json.dumps(
-                {"version": 3, "algo": "sha256", "by_hash": self.data, "by_doc_id": self.doc_index},
-                ensure_ascii=False
-            ),
-            "utf-8"
-        )
-        tmp.replace(self.path)
+        """Atomik yazım: .tmp dosyasına yaz, sonra replace — crash-safe.
+        _file_lock ile serialize edilir → WinError 32/183 olmaz."""
+        with self._file_lock:
+            tmp = Path(str(self.path) + ".tmp")
+            tmp.write_text(
+                json.dumps(
+                    {"version": 3, "algo": "sha256", "by_hash": self.data, "by_doc_id": self.doc_index},
+                    ensure_ascii=False
+                ),
+                "utf-8"
+            )
+            tmp.replace(self.path)
 
     @staticmethod
     def compute(file_path: Path) -> str:
@@ -705,15 +708,16 @@ class HashRegistry:
                 self.data[new_hash]    = old_meta
                 self.doc_index[doc_id] = new_hash
                 snapshot = (dict(self.data), dict(self.doc_index))
-            tmp = Path(str(self.path) + ".tmp")
-            tmp.write_text(
-                json.dumps(
-                    {"version": 3, "algo": "sha256", "by_hash": snapshot[0], "by_doc_id": snapshot[1]},
-                    ensure_ascii=False
-                ),
-                "utf-8"
-            )
-            tmp.replace(self.path)
+            with self._file_lock:
+                tmp = Path(str(self.path) + ".tmp")
+                tmp.write_text(
+                    json.dumps(
+                        {"version": 3, "algo": "sha256", "by_hash": snapshot[0], "by_doc_id": snapshot[1]},
+                        ensure_ascii=False
+                    ),
+                    "utf-8"
+                )
+                tmp.replace(self.path)
             return False  # dosya değişmedi, yalnızca hash algoritması güncellendi
 
         # ── mtime + size pre-filter (fast path) ────────────────────────────────
@@ -773,6 +777,23 @@ class HashRegistry:
                 snapshot = (dict(self.data), dict(self.doc_index))
         # Lock bırakıldıktan sonra atomik yaz (.tmp → replace)
         if snapshot:
+            with self._file_lock:
+                tmp = Path(str(self.path) + ".tmp")
+                tmp.write_text(
+                    json.dumps(
+                        {"version": 3, "algo": "sha256", "by_hash": snapshot[0], "by_doc_id": snapshot[1]},
+                        ensure_ascii=False
+                    ),
+                    "utf-8"
+                )
+                tmp.replace(self.path)
+        return None  # yeni veya aynı doc_id'nin güncel hali
+
+    def flush(self):
+        """Bekleyen değişiklikleri diske yaz — atomik (.tmp → replace), v3 format."""
+        with self.lock:
+            snapshot = (dict(self.data), dict(self.doc_index))
+        with self._file_lock:
             tmp = Path(str(self.path) + ".tmp")
             tmp.write_text(
                 json.dumps(
@@ -782,21 +803,6 @@ class HashRegistry:
                 "utf-8"
             )
             tmp.replace(self.path)
-        return None  # yeni veya aynı doc_id'nin güncel hali
-
-    def flush(self):
-        """Bekleyen değişiklikleri diske yaz — atomik (.tmp → replace), v3 format."""
-        with self.lock:
-            snapshot = (dict(self.data), dict(self.doc_index))
-        tmp = Path(str(self.path) + ".tmp")
-        tmp.write_text(
-            json.dumps(
-                {"version": 3, "algo": "sha256", "by_hash": snapshot[0], "by_doc_id": snapshot[1]},
-                ensure_ascii=False
-            ),
-            "utf-8"
-        )
-        tmp.replace(self.path)
 
 
 # ─── Checkpoint Yönetimi ──────────────────────────────────────────────────────
@@ -1086,6 +1092,17 @@ def main():
     # NOT: Checkpoint artık kurumları atlamak için kullanılmıyor.
     # Her çalıştırmada tüm kurumlar taranır; dosya atlama kararı
     # hash_registry.has_changed() ile dosya bazında verilir.
+
+    # Önceki kesintili run'dan kalan stale .part dosyalarını temizle
+    # (rename hataları bunlardan kaynaklanır — Windows WinError 183)
+    stale_parts = list(DATA_DIR.rglob("*.part"))
+    if stale_parts:
+        logger.info(f"  Eski .part dosyaları temizleniyor: {len(stale_parts)} adet")
+        for sp in stale_parts:
+            try:
+                sp.unlink()
+            except Exception:
+                pass
 
     if args.limit:
         kurumlar = kurumlar[:args.limit]
