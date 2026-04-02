@@ -21,8 +21,6 @@ Kullanım:
 
 import re
 import json
-import time
-import random
 import hashlib
 import logging
 import argparse
@@ -31,10 +29,14 @@ from datetime import datetime
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from threading import Lock, local as thread_local
+from datetime import timedelta
 
 import requests
-from requests.adapters import HTTPAdapter
 from bs4 import BeautifulSoup
+from kaysis_common import (
+    build_session as shared_build_session,
+    safe_get as shared_safe_get,
+)
 
 # ─── Konfigürasyon ────────────────────────────────────────────────────────────
 
@@ -47,6 +49,7 @@ DATA_DIR           = Path("data/raw/mevzuat")
 CHECKPOINT_FILE    = Path("data/registry/.checkpoint_kms.json")
 HASH_REGISTRY_FILE = Path("data/registry/.hash_registry_kms.json")
 REMOVED_DOCS_FILE  = Path("data/registry/removed_docs.jsonl")
+COVERAGE_REPORT_FILE = Path("data/registry/kms_coverage_report.json")
 LOG_FILE           = "logs/scrapers/kms_mevzuat.log"
 
 # Rate limiting — --delay-factor ile çarpılabilir
@@ -179,34 +182,6 @@ class RemovedDocsRegistry:
         return sum(1 for v in self.state.values() if v == "restored")
 
 
-# HEAD test için sabit örnek doc ID'leri — KMS'te büyük olasılıkla var olan ID'ler
-_HEAD_TEST_IDS = ["100", "1000", "5000", "10000", "50000"]
-
-
-def test_head_support(session: requests.Session, test_ids: list[str] | None = None) -> bool:
-    """
-    KMS'in HEAD isteğini destekleyip desteklemediğini test et.
-    Yanlış pozitif/negatif riskini azaltmak için 5 farklı ID denenir;
-    en az 2 başarılı olursa True döner.
-    Her ID için transient hatalara karşı 2 retry uygulanır.
-    """
-    if test_ids is None:
-        test_ids = _HEAD_TEST_IDS
-    successes = 0
-    for doc_id in test_ids[:5]:
-        url = DOC_URL.format(doc_id=doc_id)
-        for attempt in range(3):   # 3 deneme (1 asıl + 2 retry)
-            try:
-                r = session.head(url, timeout=10)
-                if r.status_code == 200:
-                    successes += 1
-                break   # başarı veya kesin hata (4xx/5xx) → sonraki ID'ye geç
-            except Exception:
-                if attempt < 2:
-                    time.sleep(2 ** attempt)   # 1s, 2s backoff
-    return successes >= 2
-
-
 # ─── Loglama ──────────────────────────────────────────────────────────────────
 
 def setup_logging():
@@ -295,27 +270,23 @@ def build_session(warmup: bool = True) -> requests.Session:
     warmup=False: Warmup GET atma. Inner worker thread'ler için — zaten
                   cookie yönetimi yok, ekstra HTTP isteğinden kaçın.
     """
-    s = requests.Session()
-    s.headers.update({
-        "User-Agent": (
-            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-            "AppleWebKit/537.36 (KHTML, like Gecko) "
-            "Chrome/120.0.0.0 Safari/537.36"
-        ),
-        "Accept-Language": "tr-TR,tr;q=0.9,en;q=0.8",
-        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-        "Referer": BASE_KMS + "/",
-    })
-    # Connection pool — DOC_WORKERS × workers bağlantı eş zamanlı olabilir
-    adapter = HTTPAdapter(pool_connections=10, pool_maxsize=20)
-    s.mount("https://", adapter)
-    s.mount("http://", adapter)
-    if warmup:
-        try:
-            s.get(BASE_KMS + "/", timeout=15)
-        except Exception:
-            pass
-    return s
+    return shared_build_session(
+        base_url=BASE_KMS,
+        headers={
+            "User-Agent": (
+                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+                "AppleWebKit/537.36 (KHTML, like Gecko) "
+                "Chrome/120.0.0.0 Safari/537.36"
+            ),
+            "Accept-Language": "tr-TR,tr;q=0.9,en;q=0.8",
+            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+            "Referer": BASE_KMS + "/",
+        },
+        warmup=warmup,
+        warmup_timeout=15,
+        pool_connections=10,
+        pool_maxsize=20,
+    )
 
 
 def safe_get(
@@ -326,32 +297,23 @@ def safe_get(
     stream: bool = False
 ) -> requests.Response | None:
     """Rate limiting + retry ile HTTP GET."""
-    for attempt in range(1, MAX_RETRY + 1):
-        try:
-            time.sleep(random.uniform(delay_min, delay_max))
-            r = session.get(url, timeout=REQUEST_TIMEOUT, stream=stream)
-
-            if r.status_code == 200:
-                return r
-            elif r.status_code == 429:
-                wait = 20 * attempt
-                logger.warning(f"Rate limit: {wait}s bekleniyor ({url})")
-                time.sleep(wait)
-            elif r.status_code == 404:
-                return None
-            else:
-                logger.warning(f"HTTP {r.status_code}: {url} (deneme {attempt}/{MAX_RETRY})")
-                time.sleep(5 * attempt)
-
-        except requests.exceptions.Timeout:
-            logger.warning(f"Timeout: {url} (deneme {attempt}/{MAX_RETRY})")
-            time.sleep(5 * attempt)
-        except requests.exceptions.RequestException as e:
-            logger.warning(f"Request hatası: {e} (deneme {attempt}/{MAX_RETRY})")
-            time.sleep(5 * attempt)
-
-    logger.error(f"Başarısız (tüm denemeler tükendi): {url}")
-    return None
+    return shared_safe_get(
+        session,
+        url,
+        retries=MAX_RETRY,
+        delay_min=delay_min,
+        delay_max=delay_max,
+        timeout=REQUEST_TIMEOUT,
+        stream=stream,
+        retry_other_statuses=True,
+        return_none_statuses=(404,),
+        rate_limit_wait_base=20,
+        retry_wait_base=5,
+        on_rate_limit=lambda message: logger.warning(f"Rate limit: {message}"),
+        on_http_error=logger.warning,
+        on_request_error=lambda message: logger.warning(f"Request hatası: {message}"),
+        on_final_error=lambda failed_url: logger.error(f"Başarısız (tüm denemeler tükendi): {failed_url}"),
+    )
 
 
 # ─── KMS Parse Fonksiyonları ──────────────────────────────────────────────────
@@ -458,6 +420,17 @@ def extract_text_from_word_html(html_bytes: bytes) -> str:
     return "\n".join(temiz)
 
 
+def is_manifest_fresh(fetched_at_iso: str, ttl_days: int) -> bool:
+    """TTL=0 ise her zaman refresh. Diğer değerlerde saat bazında freshness kontrolü."""
+    if ttl_days <= 0:
+        return False
+    try:
+        fetched_at = datetime.fromisoformat(fetched_at_iso)
+    except Exception:
+        return False
+    return (datetime.now() - fetched_at) <= timedelta(days=ttl_days)
+
+
 def download_doc(
     session: requests.Session,
     doc: dict,
@@ -474,26 +447,22 @@ def download_doc(
     """
     doc_id    = doc["doc_id"]
     meta_path = kurum_dir / f"meta_{doc_id}.json"
+    existing_path = None
+    existing_txt_path = None
+    url       = DOC_URL.format(doc_id=doc_id)
 
     # Zaten indirilmiş mi? Hash ile içerik değişikliği kontrolü.
-    for ext in (".pdf", ".html"):
+    for ext in (".pdf", ".html", ".rtf", ".docx"):
         existing = kurum_dir / f"{doc_id}{ext}"
         if existing.exists() and existing.stat().st_size > 0:
-            if not hash_registry.has_changed(existing, doc_id):
-                return {
-                    "doc_id": doc_id, "status": "skip",
-                    "format": ext[1:], "path": str(existing),
-                    "bytes": existing.stat().st_size
-                }
-            # Hash farklı → sunucuda güncellendi, eski dosyayı sil ve yeniden indir
-            logger.info(f"  ↻ Değişiklik tespit edildi, yeniden indiriliyor: {doc_id}")
-            existing.unlink()
+            existing_path = existing
+            if ext == ".html":
+                existing_txt_path = kurum_dir / f"{doc_id}.txt"
             break
 
     if dry_run:
         return {"doc_id": doc_id, "status": "dry_run", "format": "?", "path": "", "bytes": 0}
 
-    url = DOC_URL.format(doc_id=doc_id)
     r = safe_get(session, url, delay_min=PDF_DELAY_MIN, delay_max=PDF_DELAY_MAX, stream=True)
 
     if r is None:
@@ -523,20 +492,51 @@ def download_doc(
         with open(part_path, "rb") as f:
             header = f.read(4)
         if header != b"%PDF":
-            logger.warning(f"PDF değil (header={header!r}): {doc_id}")
-            part_path.unlink()
-            return {"doc_id": doc_id, "status": "unknown_type", "format": "?", "path": "", "bytes": 0}
+            alt_ext = None
+            alt_fmt = None
+            if header == b"PK\x03\x04":
+                alt_ext = ".docx"
+                alt_fmt = "docx"
+            elif header.startswith(b"{\\rt"):
+                alt_ext = ".rtf"
+                alt_fmt = "rtf"
+
+            if alt_ext is None:
+                logger.warning(f"PDF değil (header={header!r}): {doc_id}")
+                part_path.unlink()
+                return {"doc_id": doc_id, "status": "unknown_type", "format": "?", "path": "", "bytes": 0}
+
+            logger.info(f"PDF yerine {alt_fmt.upper()} kaydediliyor (header={header!r}): {doc_id}")
+            alt_out_path = kurum_dir / f"{doc_id}{alt_ext}"
+            alt_part_path = kurum_dir / f"{doc_id}{alt_ext}.part"
+            if alt_part_path.exists():
+                alt_part_path.unlink()
+            part_path.replace(alt_part_path)
+            out_path = alt_out_path
+            part_path = alt_part_path
 
         # Fix 1: Atomik rename — hash + rename
+        remote_hash = hash_registry.compute(part_path)
+        known_hash = hash_registry.get_known_hash(doc_id)
+        if existing_path and known_hash == remote_hash:
+            part_path.unlink()
+            return {
+                "doc_id": doc_id, "status": "skip",
+                "format": out_path.suffix[1:], "path": str(existing_path),
+                "bytes": existing_path.stat().st_size
+            }
+
         kurum_slug = kurum_dir.name
+        if existing_path and existing_path != out_path and existing_path.exists():
+            existing_path.unlink()
         orig = hash_registry.check_and_register(part_path, doc_id, kurum_slug)
         if orig:
             logger.debug(f"Duplicate PDF {doc_id} → orijinal: {orig}")
             part_path.unlink()
-            return {"doc_id": doc_id, "status": "duplicate", "format": "pdf", "path": orig, "bytes": toplam_byte}
+            return {"doc_id": doc_id, "status": "duplicate", "format": out_path.suffix[1:], "path": orig, "bytes": toplam_byte}
         part_path.replace(out_path)  # replace() hedef varsa üzerine yazar (Windows safe)
 
-        fmt = "pdf"
+        fmt = out_path.suffix[1:]
 
     # ─── HTML (Word Export) ───────────────────────────────────────────────────
     elif "html" in content_type:
@@ -559,7 +559,18 @@ def download_doc(
             return {"doc_id": doc_id, "status": "write_error", "format": "html", "path": "", "bytes": 0}
 
         # Fix 1: Atomik rename — hash + rename
+        remote_hash = hash_registry.compute(part_path)
+        known_hash = hash_registry.get_known_hash(doc_id)
+        if existing_path and known_hash == remote_hash:
+            part_path.unlink()
+            return {
+                "doc_id": doc_id, "status": "skip",
+                "format": "html", "path": str(existing_path),
+                "bytes": existing_path.stat().st_size
+            }
         kurum_slug = kurum_dir.name
+        if existing_path and existing_path != out_path and existing_path.exists():
+            existing_path.unlink()
         orig = hash_registry.check_and_register(part_path, doc_id, kurum_slug)
         if orig:
             logger.debug(f"Duplicate HTML {doc_id} → orijinal: {orig}")
@@ -568,6 +579,9 @@ def download_doc(
         part_path.replace(out_path)  # replace() hedef varsa üzerine yazar (Windows safe)
 
         # Düz metin de çıkar (.txt) — ETL için hızlı erişim — atomik yazım
+        if existing_txt_path and existing_txt_path.exists():
+            existing_txt_path.unlink()
+
         txt_path = kurum_dir / f"{doc_id}.txt"
         txt_part = Path(str(txt_path) + ".part")
         try:
@@ -747,6 +761,9 @@ class HashRegistry:
             return False
         return True
 
+    def get_known_hash(self, doc_id: str) -> str | None:
+        return self.doc_index.get(doc_id)
+
     def check_and_register(self, file_path: Path, doc_id: str, kurum: str) -> str | None:
         """Dosyayı hashle.
         Farklı bir doc_id'nin kopyasıysa o doc'un yolunu döndür (duplicate).
@@ -871,15 +888,72 @@ class Checkpoint:
         }
 
 
+class CoverageReport:
+    """Kurum bazlı coverage doğrulama raporu üretir."""
+
+    def __init__(self, path: Path):
+        self.path = path
+        self.lock = Lock()
+        self.data = {
+            "generated_at": None,
+            "summary": {
+                "kurum_sayisi": 0,
+                "tam_kurum": 0,
+                "eksik_kurum": 0,
+                "fazla_kurum": 0,
+                "bos_parse_kurum": 0,
+                "hata_kurum": 0,
+                "beklenen_toplam": 0,
+                "parse_edilen_toplam": 0,
+                "ok_toplam": 0,
+                "skip_toplam": 0,
+                "duplicate_toplam": 0,
+                "fail_toplam": 0,
+                "unknown_type_toplam": 0,
+            },
+            "institutions": [],
+        }
+
+    def add(self, entry: dict):
+        with self.lock:
+            self.data["institutions"].append(entry)
+
+    def finalize(self):
+        with self.lock:
+            institutions = list(self.data["institutions"])
+            summary = self.data["summary"]
+
+            summary["kurum_sayisi"] = len(institutions)
+            summary["tam_kurum"] = sum(1 for i in institutions if i["coverage_status"] == "tam")
+            summary["eksik_kurum"] = sum(1 for i in institutions if i["coverage_status"] == "eksik")
+            summary["fazla_kurum"] = sum(1 for i in institutions if i["coverage_status"] == "fazla")
+            summary["bos_parse_kurum"] = sum(1 for i in institutions if i["coverage_status"] == "bos_parse")
+            summary["hata_kurum"] = sum(1 for i in institutions if i["has_failures"])
+            summary["beklenen_toplam"] = sum(i["expected_count"] for i in institutions)
+            summary["parse_edilen_toplam"] = sum(i["parsed_count"] for i in institutions)
+            summary["ok_toplam"] = sum(i["ok"] for i in institutions)
+            summary["skip_toplam"] = sum(i["skip"] for i in institutions)
+            summary["duplicate_toplam"] = sum(i["duplicate"] for i in institutions)
+            summary["fail_toplam"] = sum(i["fail"] for i in institutions)
+            summary["unknown_type_toplam"] = sum(i["unknown_type"] for i in institutions)
+            self.data["generated_at"] = datetime.now().isoformat()
+
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            tmp = Path(str(self.path) + ".tmp")
+            tmp.write_text(json.dumps(self.data, ensure_ascii=False, indent=2), "utf-8")
+            tmp.replace(self.path)
+
+
 # ─── Kurum İşleyici ───────────────────────────────────────────────────────────
 
 def isle_kurum(
     kurum: dict,
     checkpoint: Checkpoint,
+    coverage_report: CoverageReport,
     hash_registry: "HashRegistry",
     removed_registry: "RemovedDocsRegistry",
     dry_run: bool = False,
-    manifest_ttl_days: int = 7,
+    manifest_ttl_days: int = 0,
     doc_workers: int = DOC_WORKERS,
 ) -> dict:
     """
@@ -891,6 +965,7 @@ def isle_kurum(
     slug       = slugify(kurum_adi)
     kurum_dir  = DATA_DIR / slug
     kurum_dir.mkdir(parents=True, exist_ok=True)
+    expected_count = int(kurum.get("mevzuat_count", 0) or 0)
 
     manifest_path = kurum_dir / "manifest.json"
 
@@ -899,9 +974,11 @@ def isle_kurum(
     if manifest_path.exists():
         try:
             cached = json.loads(manifest_path.read_text("utf-8"))
-            cekme = datetime.fromisoformat(cached.get("cekme_tarihi", "2000-01-01"))
-            yas_gun = (datetime.now() - cekme).days
-            if yas_gun <= manifest_ttl_days:
+            cekme_tarihi = cached.get("cekme_tarihi", "2000-01-01")
+            cekme = datetime.fromisoformat(cekme_tarihi)
+            yas_saat = round((datetime.now() - cekme).total_seconds() / 3600, 1)
+            yas_gun = yas_saat
+            if is_manifest_fresh(cekme_tarihi, manifest_ttl_days):
                 docs = cached.get("docs")
                 logger.info(f"[KURUM] {kurum_adi[:50]} ({kurum_id}) — manifest önbellekten ({len(docs)} dok, {yas_gun}g önce)")
             else:
@@ -922,7 +999,34 @@ def isle_kurum(
         if not fresh_docs:
             logger.warning(f"  Doküman bulunamadı: {kurum_id}")
             checkpoint.kurum_atla(kurum_id, "liste_bos")
-            return {"kurum_id": kurum_id, "doc_count": 0, "ok": 0, "skip": 0, "fail": 0}
+            coverage_report.add({
+                "kurum_id": kurum_id,
+                "kurum_adi": kurum_adi,
+                "expected_count": expected_count,
+                "parsed_count": 0,
+                "ok": 0,
+                "skip": 0,
+                "duplicate": 0,
+                "fail": 0,
+                "unknown_type": 0,
+                "write_error": 0,
+                "empty_html": 0,
+                "status_total": 0,
+                "delta": -expected_count,
+                "coverage_status": "bos_parse",
+                "has_failures": False,
+            })
+            return {
+                "kurum_id": kurum_id,
+                "doc_count": 0,
+                "expected_count": expected_count,
+                "ok": 0,
+                "skip": 0,
+                "duplicate": 0,
+                "fail": 0,
+                "unknown_type": 0,
+                "coverage_status": "bos_parse",
+            }
 
         # Fix 5: Atomik manifest yazım — tmp yaz, sonra replace
         if not dry_run:
@@ -962,6 +1066,7 @@ def isle_kurum(
                 logger.info(f"  ✓ Önceden silinen doküman geri döndü (restored): {gid}")
 
         docs = fresh_docs
+    parsed_count = len(docs)
 
     # PDF'leri paralel indir (DOC_WORKERS thread, her biri kendi session'ı ile)
     # Fix 4: tüm status sınıfları ayrı sayılıyor
@@ -1010,19 +1115,51 @@ def isle_kurum(
 
     mb      = round(toplam_byte / 1024 / 1024, 1)
     err_top = sonuclar["failed"] + sonuclar["write_error"] + sonuclar["empty_html"] + sonuclar["unknown_type"]
+    status_total = sonuclar["ok"] + sonuclar["skip"] + sonuclar["duplicate"] + err_top
+    delta = parsed_count - expected_count
+    if parsed_count == 0:
+        coverage_status = "bos_parse"
+    elif delta < 0:
+        coverage_status = "eksik"
+    elif delta > 0:
+        coverage_status = "fazla"
+    else:
+        coverage_status = "tam"
+
+    coverage_report.add({
+        "kurum_id": kurum_id,
+        "kurum_adi": kurum_adi,
+        "expected_count": expected_count,
+        "parsed_count": parsed_count,
+        "ok": sonuclar["ok"],
+        "skip": sonuclar["skip"],
+        "duplicate": sonuclar["duplicate"],
+        "fail": err_top,
+        "unknown_type": sonuclar["unknown_type"],
+        "write_error": sonuclar["write_error"],
+        "empty_html": sonuclar["empty_html"],
+        "status_total": status_total,
+        "delta": delta,
+        "coverage_status": coverage_status,
+        "has_failures": err_top > 0,
+    })
+
     dup_str = f" dup:{sonuclar['duplicate']}" if sonuclar["duplicate"] else ""
     err_str = f" err:{err_top}" if err_top else ""
+    cov_str = f" cov:{parsed_count}/{expected_count}"
     logger.info(
         f"  ✓ {kurum_adi[:50]}: {len(docs)} dok | "
-        f"ok:{sonuclar['ok']} skip:{sonuclar['skip']}{dup_str}{err_str} | {mb} MB"
+        f"ok:{sonuclar['ok']} skip:{sonuclar['skip']}{dup_str}{err_str} | {mb} MB |{cov_str} [{coverage_status}]"
     )
 
     return {
         "kurum_id":  kurum_id,
-        "doc_count": len(docs),
+        "doc_count": parsed_count,
+        "expected_count": expected_count,
         **sonuclar,
         "fail": err_top,   # geriye dönük uyumluluk için özet
         "mb":   mb,
+        "coverage_status": coverage_status,
     }
 
 
@@ -1037,8 +1174,7 @@ def main():
     parser.add_argument("--delay-factor",      type=float, default=1.0, help="Gecikme çarpanı: 0.5 = 2x hızlı, 2.0 = 2x yavaş (varsayılan 1.0)")
     parser.add_argument("--dry-run",           action="store_true",     help="İndirmeden listeyi göster")
     parser.add_argument("--reset",             action="store_true",     help="Checkpoint'i sıfırla")
-    parser.add_argument("--manifest-ttl-days", type=int,   default=7,   help="Manifest önbellek süresi (gün, varsayılan 7)")
-    parser.add_argument("--retest-head",       action="store_true",     help="HEAD desteği testini yeniden çalıştır (cache'i günceller)")
+    parser.add_argument("--manifest-ttl-days", type=int,   default=0,   help="Manifest önbellek süresi (gün). 0 = her çalıştırmada yenile (varsayılan 0)")
     args = parser.parse_args()
 
     # Delay factor uygula (global constants override)
@@ -1053,28 +1189,13 @@ def main():
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     REMOVED_DOCS_FILE.parent.mkdir(parents=True, exist_ok=True)
 
-    # KMS HEAD request desteğini test et
-    # İlk çalıştırmada veya --retest-head verildiğinde çalışır
-    head_support_file = Path("data/registry/.head_support")
-    if not head_support_file.exists() or args.retest_head:
-        if args.retest_head:
-            logger.info("ℹ HEAD desteği yeniden test ediliyor (--retest-head)...")
-        s = build_session()
-        head_ok = test_head_support(s)   # 5 ID × 3 retry, ≥2 başarı
-        head_support_file.write_text(
-            json.dumps({"supported": head_ok, "tested_at": datetime.now().isoformat()}), "utf-8"
-        )
-        if head_ok:
-            logger.info("ℹ HEAD request destekleniyor — incremental strateji mümkün (gelecek versiyon)")
-        else:
-            logger.info("ℹ HEAD request desteklenmiyor — hash tabanlı değişiklik tespiti kullanılıyor")
-
     # Checkpoint
     if args.reset and CHECKPOINT_FILE.exists():
         CHECKPOINT_FILE.unlink()
         logger.info("Checkpoint sıfırlandı.")
 
     checkpoint        = Checkpoint(CHECKPOINT_FILE)
+    coverage_report   = CoverageReport(COVERAGE_REPORT_FILE)
     hash_registry     = HashRegistry(HASH_REGISTRY_FILE)
     removed_registry  = RemovedDocsRegistry(REMOVED_DOCS_FILE)
 
@@ -1116,7 +1237,7 @@ def main():
     logger.info(f"  Kurum thread    : {args.workers}  |  Doc thread/kurum: {dw}")
     logger.info(f"  Gecikme         : liste {DELAY_MIN}-{DELAY_MAX}s  |  PDF {PDF_DELAY_MIN}-{PDF_DELAY_MAX}s" +
                 (f"  (factor={args.delay_factor})" if args.delay_factor != 1.0 else ""))
-    logger.info(f"  İşlenecek kurum : {len(kurumlar)} (manifest önbellekli, hash kontrollu)")
+    logger.info(f"  İşlenecek kurum : {len(kurumlar)} (gecelik manifest refresh, içerik hash kontrollü)")
     logger.info(f"  Beklenen doküman: ~{toplam_beklenen:,}")
     logger.info(f"  Çıktı dizini    : {DATA_DIR.resolve()}")
     logger.info(f"  Dry-run         : {args.dry_run}")
@@ -1133,6 +1254,7 @@ def main():
         return
 
     ttl = args.manifest_ttl_days
+    logger.info(f"  Manifest modu   : {'nightly_refresh' if ttl == 0 else f'ttl_{ttl}g'}")
 
     # Fix 6: Kurum sonuçlarını topla — konsolide rapor için
     kurum_sonuclari = []
@@ -1144,7 +1266,16 @@ def main():
     if args.workers == 1:
         # Seri mod (debug için)
         for i, kurum in enumerate(kurumlar, 1):
-            sonuc = isle_kurum(kurum, checkpoint, hash_registry, removed_registry, dry_run=args.dry_run, manifest_ttl_days=ttl, doc_workers=dw)
+            sonuc = isle_kurum(
+                kurum,
+                checkpoint,
+                coverage_report,
+                hash_registry,
+                removed_registry,
+                dry_run=args.dry_run,
+                manifest_ttl_days=ttl,
+                doc_workers=dw,
+            )
             kurum_sonuclari.append(sonuc)
             if i % FLUSH_EVERY == 0:
                 hash_registry.flush()
@@ -1152,7 +1283,17 @@ def main():
         # Paralel mod — KMS'e 2-3 eş zamanlı istek makul
         with ThreadPoolExecutor(max_workers=args.workers) as executor:
             futures = {
-                executor.submit(isle_kurum, k, checkpoint, hash_registry, removed_registry, args.dry_run, ttl, dw): k
+                executor.submit(
+                    isle_kurum,
+                    k,
+                    checkpoint,
+                    coverage_report,
+                    hash_registry,
+                    removed_registry,
+                    args.dry_run,
+                    ttl,
+                    dw,
+                ): k
                 for k in kurumlar
             }
             for i, future in enumerate(as_completed(futures), 1):
@@ -1167,8 +1308,11 @@ def main():
 
     # Tüm kurumlar bittikten sonra garantili son flush
     hash_registry.flush()
+    coverage_report.finalize()
 
     # Konsolide rapor — kurum bazlı istatistikler
+    toplam_expected    = sum(s.get("expected_count", 0) for s in kurum_sonuclari)
+    toplam_parsed      = sum(s.get("doc_count", 0) for s in kurum_sonuclari)
     toplam_ok          = sum(s.get("ok",          0) for s in kurum_sonuclari)
     toplam_skip        = sum(s.get("skip",         0) for s in kurum_sonuclari)
     toplam_dup         = sum(s.get("duplicate",    0) for s in kurum_sonuclari)
@@ -1177,6 +1321,10 @@ def main():
     toplam_empty_html  = sum(s.get("empty_html",   0) for s in kurum_sonuclari)
     toplam_unk         = sum(s.get("unknown_type", 0) for s in kurum_sonuclari)
     toplam_mb          = sum(s.get("mb",           0) for s in kurum_sonuclari)
+    coverage_tam       = sum(1 for s in kurum_sonuclari if s.get("coverage_status") == "tam")
+    coverage_eksik     = sum(1 for s in kurum_sonuclari if s.get("coverage_status") == "eksik")
+    coverage_fazla     = sum(1 for s in kurum_sonuclari if s.get("coverage_status") == "fazla")
+    coverage_bos       = sum(1 for s in kurum_sonuclari if s.get("coverage_status") == "bos_parse")
 
     stats = checkpoint.stats
     logger.info("")
@@ -1184,6 +1332,9 @@ def main():
     logger.info(f"  ✅ İNDİRME TAMAMLANDI")
     logger.info(f"  İşlenen kurum   : {len(kurum_sonuclari)}")
     logger.info(f"  Atlanan kurum   : {stats['atlanan']}")
+    logger.info(f"  Coverage        : parse {toplam_parsed:,} / beklenen {toplam_expected:,}")
+    logger.info(f"  Coverage durum  : tam {coverage_tam} | eksik {coverage_eksik} | fazla {coverage_fazla} | bos {coverage_bos}")
+    logger.info(f"  Coverage raporu : {COVERAGE_REPORT_FILE}")
     logger.info(f"  ─────────────────────────────────────────")
     logger.info(f"  İndirilen (ok)  : {toplam_ok:,}")
     logger.info(f"  Atlanan (skip)  : {toplam_skip:,}")

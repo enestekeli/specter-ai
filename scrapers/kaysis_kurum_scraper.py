@@ -22,25 +22,39 @@ Kullanım:
   python kaysis_kurum_scraper.py --mode scrape --kurum-id 24301050  # Tek kurum testi
 """
 
-import time
 import json
-import random
 import argparse
 import os
 import re
+import unicodedata
 from datetime import datetime
+from pathlib import Path
+import sys
 
 import requests
 from bs4 import BeautifulSoup
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from kaysis_common import (
+    build_session as shared_build_session,
+    load_json,
+    safe_get as shared_safe_get,
+    safe_post as shared_safe_post,
+    save_json as shared_save_json,
+)
 
 # ─── KONFİGÜRASYON ────────────────────────────────────────────────────────────
 BASE_URL = "https://kms.kaysis.gov.tr"
 OUTPUT_DIR = os.path.dirname(os.path.abspath(__file__))
 KURUMLAR_FILE = os.path.join(OUTPUT_DIR, "kaysis_kurumlar.json")
 MEVZUAT_FILE = os.path.join(OUTPUT_DIR, "kaysis_mevzuat_full.json")
+CONFIG_DIR = os.path.normpath(os.path.join(OUTPUT_DIR, "..", "config"))
+EDEVLET_FILE = os.path.join(CONFIG_DIR, "edevlet_kurumlar.json")
+RECONCILIATION_FILE = os.path.join(CONFIG_DIR, "kaysis_discovery_reconciliation.json")
 
-# Kurum ID keşfinde kullanılacak arama terimleri (alfabe + yaygın kurumsal ekler)
-ARAMA_TERIMLERI = list("ABCÇDEFGĞHIİJKLMNOÖPRSŞTUÜVYZ") + [
+# Kurum ID keşfinde kullanılacak taban terimler.
+# KAYSİS autocomplete minLength=3 istediği için tek harfler kullanılmıyor.
+ARAMA_TERIMLERI = [
     "bakanlığı", "genel müd", "başkanlığı", "kurulu", "kurumu",
     "oda", "birlik", "ajans", "üniversite", "yüksek", "daire",
     "müsteşar", "komiser", "enstitü", "merkezi", "idaresi",
@@ -60,76 +74,233 @@ SESSION_HEADERS = {
 
 REQUEST_DELAY_MIN = 0.4   # saniye — rate-limit önlemi
 REQUEST_DELAY_MAX = 1.0
+FUZZY_MATCH_THRESHOLD = 0.74
 
 
 # ─── YARDIMCI FONKSİYONLAR ────────────────────────────────────────────────────
 
+def save_json(path: str, data):
+    shared_save_json(path, data, on_save=lambda saved_path: print(f"  [KAYIT] {saved_path}"))
+
+
 def build_session() -> requests.Session:
     """Cookie ve header yönetimi ile session oluştur."""
-    s = requests.Session()
-    s.headers.update(SESSION_HEADERS)
-    # Ana sayfayı ziyaret ederek gerekli cookie'leri al
-    try:
-        s.get(BASE_URL + "/", timeout=15)
-    except Exception as e:
-        print(f"[WARN] Ana sayfa isteği başarısız: {e}")
-    return s
+    return shared_build_session(
+        base_url=BASE_URL,
+        headers=SESSION_HEADERS,
+        on_warmup_error=lambda exc: print(f"[WARN] Ana sayfa isteği başarısız: {exc}"),
+    )
 
 
 def safe_get(session: requests.Session, url: str, retries: int = 3) -> requests.Response | None:
-    """Rate-limit ve retry mekanizmalı GET."""
-    for attempt in range(1, retries + 1):
-        try:
-            time.sleep(random.uniform(REQUEST_DELAY_MIN, REQUEST_DELAY_MAX))
-            r = session.get(url, timeout=20)
-            if r.status_code == 200:
-                return r
-            elif r.status_code == 429:
-                wait = 10 * attempt
-                print(f"  [RATE LIMIT] {wait}s bekleniyor...")
-                time.sleep(wait)
-            else:
-                print(f"  [WARN] {url} → HTTP {r.status_code}")
-                return None
-        except requests.RequestException as e:
-            print(f"  [ERR] Deneme {attempt}/{retries}: {e}")
-            time.sleep(3 * attempt)
-    return None
+    """Rate-limit ve retry mekanizmal?? GET."""
+    return shared_safe_get(
+        session,
+        url,
+        retries=retries,
+        delay_min=REQUEST_DELAY_MIN,
+        delay_max=REQUEST_DELAY_MAX,
+        timeout=20,
+        rate_limit_wait_base=10,
+        retry_wait_base=3,
+        on_rate_limit=lambda message: print(f"  [RATE LIMIT] {message}"),
+        on_http_error=lambda message: print(f"  [WARN] {message}"),
+        on_request_error=lambda message: print(f"  [ERR] {message}"),
+    )
 
 
 def safe_post(session: requests.Session, url: str, data: dict | str, retries: int = 3) -> requests.Response | None:
-    """Rate-limit ve retry mekanizmalı POST."""
-    post_headers = {
-        "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
-        "X-Requested-With": "XMLHttpRequest",
+    """Rate-limit ve retry mekanizmal?? POST."""
+    return shared_safe_post(
+        session,
+        url,
+        data,
+        retries=retries,
+        delay_min=REQUEST_DELAY_MIN,
+        delay_max=REQUEST_DELAY_MAX,
+        timeout=15,
+        headers={
+            "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+            "X-Requested-With": "XMLHttpRequest",
+        },
+        rate_limit_wait_base=10,
+        retry_wait_base=3,
+        on_rate_limit=lambda message: print(f"  [RATE LIMIT] {message}"),
+        on_request_error=lambda message: print(f"  [ERR] {message}"),
+    )
+
+
+def normalize_kurum_adi(name: str) -> str:
+    text = name.upper().strip()
+    text = re.sub(r"\([^)]*\)", " ", text)
+    text = text.replace("&", " VE ")
+    tr_map = str.maketrans("ÇĞİIÖŞÜÂÊÎÔÛ", "CGIIOSUAEIOU")
+    text = text.translate(tr_map)
+    text = unicodedata.normalize("NFKD", text)
+    text = "".join(ch for ch in text if not unicodedata.combining(ch))
+    text = re.sub(r"[^A-Z0-9\s]", " ", text)
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def tokenize_kurum_adi(name: str) -> set[str]:
+    return {tok for tok in normalize_kurum_adi(name).split() if len(tok) > 1}
+
+
+def load_master_kurumlar() -> list[dict]:
+    data = load_json(EDEVLET_FILE, {})
+    kurumlar = []
+    for kategori, items in data.get("categories", {}).items():
+        for item in items:
+            kurumlar.append({
+                "name": item.get("name", "").strip(),
+                "official_site": item.get("official_site", "-"),
+                "edevlet_link": item.get("edevlet_link", "-"),
+                "category": kategori,
+            })
+    return kurumlar
+
+
+def build_search_terms() -> list[str]:
+    terms = set()
+    for term in ARAMA_TERIMLERI:
+        cleaned = term.strip()
+        if len(cleaned) >= 3:
+            terms.add(cleaned)
+
+    for entry in load_master_kurumlar():
+        for token in tokenize_kurum_adi(entry["name"]):
+            if len(token) >= 3:
+                terms.add(token.lower())
+
+    return sorted(terms)
+
+
+def find_best_master_match(
+    kaysis_name: str,
+    master_entries: list[dict],
+    used_master_names: set[str],
+) -> tuple[dict | None, str | None, float]:
+    normalized = normalize_kurum_adi(kaysis_name)
+    tokens = tokenize_kurum_adi(kaysis_name)
+    best_entry = None
+    best_type = None
+    best_score = 0.0
+
+    for entry in master_entries:
+        master_name = entry["name"]
+        if master_name in used_master_names:
+            continue
+
+        master_normalized = entry.setdefault("_normalized_name", normalize_kurum_adi(master_name))
+        if normalized == master_normalized:
+            return entry, "exact", 1.0
+
+        master_tokens = entry.setdefault("_tokens", tokenize_kurum_adi(master_name))
+        if not tokens or not master_tokens:
+            continue
+
+        overlap = len(tokens & master_tokens)
+        union = len(tokens | master_tokens)
+        if union == 0 or overlap < 2:
+            continue
+
+        score = overlap / union
+        is_subset_match = tokens.issubset(master_tokens) or master_tokens.issubset(tokens)
+        if (score >= FUZZY_MATCH_THRESHOLD or is_subset_match) and score > best_score:
+            best_entry = entry
+            best_type = "fuzzy"
+            best_score = score
+
+    return best_entry, best_type, best_score
+
+
+def reconcile_discovery_coverage(kaysis_kurumlar: dict[int, str]) -> dict:
+    master_kurumlar = load_master_kurumlar()
+    if not master_kurumlar:
+        report = {
+            "generated_at": datetime.now().isoformat(),
+            "master_source_file": EDEVLET_FILE,
+            "kaysis_source_file": KURUMLAR_FILE,
+            "summary": {
+                "master_count": 0,
+                "kaysis_count": len(kaysis_kurumlar),
+                "matched_count": 0,
+                "exact_match_count": 0,
+                "fuzzy_match_count": 0,
+                "kaysis_only_count": len(kaysis_kurumlar),
+                "master_only_count": 0,
+                "coverage_ratio": 0.0,
+            },
+            "matched": [],
+            "only_in_kaysis": [
+                {"kaysis_id": str(kid), "name": name}
+                for kid, name in sorted(kaysis_kurumlar.items(), key=lambda item: item[1])
+            ],
+            "only_in_master": [],
+        }
+        save_json(RECONCILIATION_FILE, report)
+        return report
+
+    used_master_names: set[str] = set()
+    matched = []
+    only_in_kaysis = []
+
+    for kurum_id, kaysis_name in sorted(kaysis_kurumlar.items(), key=lambda item: item[1]):
+        match, match_type, score = find_best_master_match(kaysis_name, master_kurumlar, used_master_names)
+        if match is None:
+            only_in_kaysis.append({
+                "kaysis_id": str(kurum_id),
+                "name": kaysis_name,
+                "normalized_name": normalize_kurum_adi(kaysis_name),
+            })
+            continue
+
+        used_master_names.add(match["name"])
+        matched.append({
+            "kaysis_id": str(kurum_id),
+            "kaysis_name": kaysis_name,
+            "kaysis_normalized_name": normalize_kurum_adi(kaysis_name),
+            "master_name": match["name"],
+            "master_normalized_name": match.get("_normalized_name", normalize_kurum_adi(match["name"])),
+            "match_type": match_type,
+            "match_score": round(score, 4),
+            "official_site": match["official_site"],
+            "edevlet_link": match["edevlet_link"],
+            "category": match["category"],
+        })
+
+    only_in_master = [
+        {
+            "name": entry["name"],
+            "official_site": entry["official_site"],
+            "edevlet_link": entry["edevlet_link"],
+            "category": entry["category"],
+            "normalized_name": entry.get("_normalized_name", normalize_kurum_adi(entry["name"])),
+        }
+        for entry in master_kurumlar
+        if entry["name"] not in used_master_names
+    ]
+
+    report = {
+        "generated_at": datetime.now().isoformat(),
+        "master_source_file": EDEVLET_FILE,
+        "kaysis_source_file": KURUMLAR_FILE,
+        "summary": {
+            "master_count": len(master_kurumlar),
+            "kaysis_count": len(kaysis_kurumlar),
+            "matched_count": len(matched),
+            "exact_match_count": sum(1 for item in matched if item["match_type"] == "exact"),
+            "fuzzy_match_count": sum(1 for item in matched if item["match_type"] == "fuzzy"),
+            "kaysis_only_count": len(only_in_kaysis),
+            "master_only_count": len(only_in_master),
+            "coverage_ratio": round(len(matched) / len(master_kurumlar), 4),
+        },
+        "matched": matched,
+        "only_in_kaysis": only_in_kaysis,
+        "only_in_master": only_in_master,
     }
-    for attempt in range(1, retries + 1):
-        try:
-            time.sleep(random.uniform(REQUEST_DELAY_MIN, REQUEST_DELAY_MAX))
-            r = session.post(url, data=data, headers=post_headers, timeout=15)
-            if r.status_code == 200:
-                return r
-            elif r.status_code == 429:
-                wait = 10 * attempt
-                print(f"  [RATE LIMIT] {wait}s bekleniyor...")
-                time.sleep(wait)
-        except requests.RequestException as e:
-            print(f"  [ERR] Deneme {attempt}/{retries}: {e}")
-            time.sleep(3 * attempt)
-    return None
-
-
-def load_json(path: str, default):
-    if os.path.exists(path):
-        with open(path, "r", encoding="utf-8") as f:
-            return json.load(f)
-    return default
-
-
-def save_json(path: str, data):
-    with open(path, "w", encoding="utf-8") as f:
-        json.dump(data, f, ensure_ascii=False, indent=2)
-    print(f"  [KAYIT] {path}")
+    save_json(RECONCILIATION_FILE, report)
+    return report
 
 
 # ─── FAZ A: KURUM ID KEŞFİ ────────────────────────────────────────────────────
@@ -143,15 +314,18 @@ def discover_kurum_ids(session: requests.Session) -> dict[int, str]:
     kurumlar: dict[int, str] = load_json(KURUMLAR_FILE, {})
     # JSON'da string key'ler var, int'e çevir
     kurumlar = {int(k): v for k, v in kurumlar.items()} if kurumlar else {}
+    search_terms = build_search_terms()
 
     print(f"\n{'='*60}")
     print("FAZ A — KURUM ID KEŞFİ")
-    print(f"Mevcut kurumlar: {len(kurumlar)} | Arama terimi: {len(ARAMA_TERIMLERI)}")
+    print(f"Mevcut kurumlar: {len(kurumlar)} | Arama terimi: {len(search_terms)}")
     print(f"{'='*60}")
 
-    for i, term in enumerate(ARAMA_TERIMLERI, 1):
-        r = safe_post(session, endpoint, f"id={requests.utils.quote(term)}")
+    for i, term in enumerate(search_terms, 1):
+        r = safe_post(session, endpoint, {"id": term})
         if r is None:
+            continue
+        if not r.text.strip():
             continue
         try:
             items = r.json()
@@ -162,12 +336,21 @@ def discover_kurum_ids(session: requests.Session) -> dict[int, str]:
                     kurumlar[kid] = item["label"]
                     new_count += 1
             if new_count > 0:
-                print(f"  [{i:3}/{len(ARAMA_TERIMLERI)}] '{term}' → +{new_count} yeni | Toplam: {len(kurumlar)}")
+                print(f"  [{i:3}/{len(search_terms)}] '{term}' → +{new_count} yeni | Toplam: {len(kurumlar)}")
         except (json.JSONDecodeError, KeyError, TypeError) as e:
             print(f"  [WARN] '{term}' parse hatası: {e}")
 
     save_json(KURUMLAR_FILE, kurumlar)
-    print(f"\n✅ Toplam {len(kurumlar)} kurum keşfedildi → {KURUMLAR_FILE}")
+    report = reconcile_discovery_coverage(kurumlar)
+    print(f"\nDiscovery complete: {len(kurumlar)} kurum -> {KURUMLAR_FILE}")
+    print(
+        "Discovery coverage"
+        f" | matched: {report['summary']['matched_count']}"
+        f" | kaysis_only: {report['summary']['kaysis_only_count']}"
+        f" | master_only: {report['summary']['master_only_count']}"
+        f" | ratio: %{report['summary']['coverage_ratio'] * 100:.1f}"
+    )
+    print(f"   Report: {RECONCILIATION_FILE}")
     return kurumlar
 
 
