@@ -11,7 +11,7 @@ Tüm scriptler **proje kökünden** çalıştırılır.
 2. kaysis_mevzuat_filter.py       → config/kurumlar_mevzuatli.json
 3. mevzuat_downloader.py          → data/raw/mevzuat/           (KMS — kurum bazlı)
 4. aym_downloader.py              → data/raw/aym_norm_kararlar/ (AYM — norm kararları)
-5. mevzuatgovtr_downloader.py     → data/raw/mevzuatgovtr/      (mevzuat.gov.tr — konsolide)
+5. mevzuatgov.py     → data/raw/mevzuatgov/      (mevzuat.gov.tr — konsolide)
 ```
 
 ---
@@ -86,14 +86,14 @@ data/registry/.hash_registry_aym.json
 
 ```bash
 # Tümünü indir (14 tür: Kanun, Yönetmelik, KHK, Tebliğ vb.)
-python scrapers/mevzuatgovtr_downloader.py --workers 2
+python scrapers/mevzuatgov.py --workers 2
 
 # Tek tür
-python scrapers/mevzuatgovtr_downloader.py --tur kanun
-python scrapers/mevzuatgovtr_downloader.py --tur kanun,khk,cbk
+python scrapers/mevzuatgov.py --tur kanun
+python scrapers/mevzuatgov.py --tur kanun,khk,cbk
 
 # Test — 3 tür, listele ama indirme
-python scrapers/mevzuatgovtr_downloader.py --limit 3 --dry-run
+python scrapers/mevzuatgov.py --limit 3 --dry-run
 ```
 
 | Arg | Varsayılan | Açıklama |
@@ -119,12 +119,12 @@ python scrapers/mevzuatgovtr_downloader.py --limit 3 --dry-run
 
 **Çıktı:**
 ```
-data/raw/mevzuatgovtr/{tur_slug}/{tur}.{tertip}.{no}.pdf
-data/raw/mevzuatgovtr/{tur_slug}/meta_{tur}.{tertip}.{no}.json
-data/raw/mevzuatgovtr/{tur_slug}/manifest.json
-data/registry/.checkpoint_mevzuatgovtr.json
-data/registry/.hash_registry_mevzuatgovtr.json
-data/registry/removed_docs_mevzuatgovtr.jsonl
+data/raw/mevzuatgov/{tur_slug}/{tur}.{tertip}.{no}.pdf
+data/raw/mevzuatgov/{tur_slug}/meta_{tur}.{tertip}.{no}.json
+data/raw/mevzuatgov/{tur_slug}/manifest.json
+data/registry/.checkpoint_mevzuatgov.json
+data/registry/.hash_registry_mevzuatgov.json
+data/registry/removed_docs_mevzuatgov.jsonl
 ```
 
 **Teknik notlar:**
@@ -163,7 +163,7 @@ data/
     ├── .hash_registry_aym.json
     ├── .head_support
     ├── removed_docs.jsonl
-    ├── .checkpoint_mevzuatgovtr.json
-    ├── .hash_registry_mevzuatgovtr.json
-    └── removed_docs_mevzuatgovtr.jsonl
+    ├── .checkpoint_mevzuatgov.json
+    ├── .hash_registry_mevzuatgov.json
+    └── removed_docs_mevzuatgov.jsonl
 ```

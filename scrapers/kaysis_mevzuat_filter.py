@@ -15,15 +15,16 @@ Kullanım:
   python kaysis_mevzuat_filter.py --resume      # Kaldığı yerden devam et
 """
 
-import time
-import json
-import random
 import argparse
-import os
 import re
 
-import requests
 from bs4 import BeautifulSoup
+from kaysis_common import (
+    build_session as shared_build_session,
+    load_json,
+    safe_get as shared_safe_get,
+    save_json,
+)
 
 # ─── KONFİGÜRASYON ────────────────────────────────────────────────────────────
 BASE_URL        = "https://kms.kaysis.gov.tr"
@@ -50,32 +51,22 @@ SESSION_HEADERS = {
 # ─── YARDIMCI ─────────────────────────────────────────────────────────────────
 
 def build_session():
-    s = requests.Session()
-    s.headers.update(SESSION_HEADERS)
-    try:
-        s.get(BASE_URL + "/", timeout=15)
-    except Exception:
-        pass
-    return s
+    return shared_build_session(base_url=BASE_URL, headers=SESSION_HEADERS)
 
 
 def safe_get(session, url, retries=3):
-    for attempt in range(1, retries + 1):
-        try:
-            time.sleep(random.uniform(REQUEST_DELAY_MIN, REQUEST_DELAY_MAX))
-            r = session.get(url, timeout=20)
-            if r.status_code == 200:
-                return r
-            elif r.status_code == 429:
-                wait = 15 * attempt
-                print(f"  [RATE LIMIT] {wait}s bekleniyor...")
-                time.sleep(wait)
-            else:
-                return None
-        except requests.RequestException as e:
-            print(f"  [ERR] Deneme {attempt}/{retries}: {e}")
-            time.sleep(3 * attempt)
-    return None
+    return shared_safe_get(
+        session,
+        url,
+        retries=retries,
+        delay_min=REQUEST_DELAY_MIN,
+        delay_max=REQUEST_DELAY_MAX,
+        timeout=20,
+        rate_limit_wait_base=15,
+        retry_wait_base=3,
+        on_rate_limit=lambda message: print(f"  [RATE LIMIT] {message}"),
+        on_request_error=lambda message: print(f"  [ERR] {message}"),
+    )
 
 
 def count_mevzuat(html: str) -> int:
@@ -84,30 +75,38 @@ def count_mevzuat(html: str) -> int:
     toplam mevzuat belge sayısını döndürür.
     Örnek: "Kurum Yönetmelikleri106" → 106
     """
+    return inspect_mevzuat_page(html)["count"]
+
+
+def inspect_mevzuat_page(html: str) -> dict:
+    """H3 toplamı ve trMain satırlarını birlikte değerlendirir."""
     soup = BeautifulSoup(html, "html.parser")
-    total = 0
+    h3_total = 0
     for h3 in soup.find_all("h3"):
         text = h3.get_text(strip=True)
         match = re.search(r"(\d+)$", text)
         if match:
-            total += int(match.group(1))
-    # Fallback: trMain satırlarını say
-    if total == 0:
-        rows = soup.find_all("tr", class_=lambda c: c and "trMain" in c)
-        total = len(rows)
-    return total
+            h3_total += int(match.group(1))
 
+    row_total = len(soup.find_all("tr", class_=lambda c: c and "trMain" in c))
+    final_count = max(h3_total, row_total)
 
-def load_json(path, default):
-    if os.path.exists(path):
-        with open(path, "r", encoding="utf-8") as f:
-            return json.load(f)
-    return default
+    if h3_total > 0 and row_total > 0:
+        signal = "h3+rows"
+    elif h3_total > 0:
+        signal = "h3_only"
+    elif row_total > 0:
+        signal = "rows_only"
+    else:
+        signal = "empty"
 
-
-def save_json(path, data):
-    with open(path, "w", encoding="utf-8") as f:
-        json.dump(data, f, ensure_ascii=False, indent=2)
+    return {
+        "count": final_count,
+        "h3_count": h3_total,
+        "row_count": row_total,
+        "signal": signal,
+        "mismatch": h3_total > 0 and row_total > 0 and h3_total != row_total,
+    }
 
 
 def build_edevlet_map():
@@ -185,7 +184,8 @@ def main():
             print("[SKIP]")
             continue
 
-        count = count_mevzuat(r.text)
+        inspection = inspect_mevzuat_page(r.text)
+        count = inspection["count"]
         print(f"{count} mevzuat")
 
         # e-Devlet ile zenginleştir
@@ -195,6 +195,10 @@ def main():
             "name": k_name,
             "kaysis_id": str(k_id),
             "mevzuat_count": count,
+            "mevzuat_h3_count": inspection["h3_count"],
+            "mevzuat_row_count": inspection["row_count"],
+            "mevzuat_signal": inspection["signal"],
+            "mevzuat_count_mismatch": inspection["mismatch"],
             "official_site": edev.get("official_site", "-"),
             "edevlet_link": edev.get("edevlet_link", "-"),
             "kaysis_url": url,
