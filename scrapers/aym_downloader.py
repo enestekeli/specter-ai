@@ -36,7 +36,7 @@ from bs4 import BeautifulSoup
 BASE_URL    = "https://normkararlarbilgibankasi.anayasa.gov.tr"
 LIST_URL    = BASE_URL + "/?page={page}"
 DETAIL_URL  = BASE_URL + "/ND/{year}/{no}"
-PDF_URL     = BASE_URL + "/Dosyalar/Kararlar/KararPDF/K.{year}-{no}.nrm.pdf"
+PDF_URL     = BASE_URL + "/Dosyalar/Kararlar/KararPDF/{year}-{no}-nrm.pdf"
 
 OUT_DIR           = Path("data/raw/aym_norm_kararlar")
 CHECKPOINT_FILE   = Path("data/registry/.checkpoint_aym.json")
@@ -500,7 +500,7 @@ def download_pdf(
                 out_path.unlink()
                 return f"duplicate:{orig}"
             size_kb = out_path.stat().st_size // 1024
-            log.debug(f"PDF indirildi: K.{year}-{no}.nrm.pdf ({size_kb} KB)")
+            log.debug(f"PDF indirildi: {year}-{no}-nrm.pdf ({size_kb} KB)")
             return "ok"
         else:
             log.warning(f"PDF yok: {url} status={r.status_code}")
@@ -520,7 +520,7 @@ def isle_karar(session: requests.Session, karar: dict, checkpoint: Checkpoint, h
         return "skip"
 
     meta_path = OUT_DIR / f"meta_{year}_{no}.json"
-    pdf_path  = OUT_DIR / f"K.{year}-{no}.nrm.pdf"
+    pdf_path  = OUT_DIR / f"{year}-{no}-nrm.pdf"
 
     try:
         # Detay sayfası → meta
@@ -588,15 +588,15 @@ def main():
 
     # Mevcut PDF'leri hash registry'ye kaydet (ilk çalışma veya --reset sonrası)
     if not hash_registry.data:
-        existing_pdfs = list(OUT_DIR.glob("K.*.nrm.pdf"))
+        existing_pdfs = list(OUT_DIR.glob("*-nrm.pdf"))
         if existing_pdfs:
             log.info(f"Mevcut {len(existing_pdfs)} PDF hash registry'ye kaydediliyor...")
             for pdf in existing_pdfs:
-                m = re.match(r"K\.(\d+)-(\d+)\.nrm\.pdf", pdf.name)
+                m = re.match(r"(\d+)-(\d+)-nrm\.pdf", pdf.name)
                 if m:
                     karar_id = f"{m.group(1)}_{m.group(2)}"
                     hash_registry.check_and_register(pdf, karar_id)
-            hash_registry.flush()
+            hash_registry._save()
             log.info(f"Hash registry hazır: {len(hash_registry.data)} kayıt.")
 
     # Toplam sayfa sayısını al
