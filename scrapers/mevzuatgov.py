@@ -19,17 +19,15 @@ Mimari: aiohttp + aiofiles + BeautifulSoup (async, tek ClientSession)
   - BROWSE_URL_FMT fallback (url=null satırlar)
   - GeneratePdf desteği (browse fallback zinciri)
   - BeautifulSoup browse sayfası parse
-  - --doc-workers, --dry-run, --reset argümanları
+  - Sabit 12 eş zamanlı indirme + --dry-run, --reset argümanları
 
 Kullanım:
-  python scrapers/mevzuatgovtr_v2.py
-  python scrapers/mevzuatgovtr_v2.py --doc-workers 12
-  python scrapers/mevzuatgovtr_v2.py --dry-run
-  python scrapers/mevzuatgovtr_v2.py --reset
+  python scrapers/mevzuatgov.py
+  python scrapers/mevzuatgov.py --dry-run
+  python scrapers/mevzuatgov.py --reset
 """
 
 import re
-import os
 import json
 import asyncio
 import hashlib
@@ -51,14 +49,15 @@ PDF_URL_FMT     = BASE_URL + "/MevzuatMetin/{tur}.{tertip}.{no}.pdf"
 DOC_URL_FMT     = BASE_URL + "/MevzuatMetin/{tur}.{tertip}.{no}.doc"
 BROWSE_URL_FMT  = BASE_URL + "/mevzuat?MevzuatNo={no}&MevzuatTur={tur}&MevzuatTertip={tertip}"
 
-DATA_DIR            = Path("data/raw/mevzuatgovtr")
-CHECKPOINT_FILE     = Path("data/registry/.checkpoint_mevzuatgovtr_v2.json")
-HASH_REGISTRY_FILE  = Path("data/registry/.hash_registry_mevzuatgovtr_v2.json")
-REMOVED_DOCS_FILE   = Path("data/registry/removed_docs_mevzuatgovtr_v2.jsonl")
-LOG_FILE            = "logs/scrapers/mevzuatgovtr_v2.log"
+DATA_DIR            = Path("data/raw/mevzuatgov")
+CHECKPOINT_FILE     = Path("data/registry/.checkpoint_mevzuatgov.json")
+HASH_REGISTRY_FILE  = Path("data/registry/.hash_registry_mevzuatgov.json")
+REMOVED_DOCS_FILE   = Path("data/registry/removed_docs_mevzuatgov.jsonl")
+COVERAGE_REPORT_FILE = Path("data/registry/mevzuatgov_coverage_report.json")
+LOG_FILE            = "logs/scrapers/mevzuatgov.log"
 
 PAGE_SIZE    = 100
-FILE_CONC    = 12      # asyncio.Semaphore — 6 çekirdek için optimize
+FILE_CONC    = 12      # sabit eş zamanlı indirme
 TIMEOUT      = aiohttp.ClientTimeout(total=60, connect=15)
 MAX_RETRY    = 3
 FLUSH_EVERY  = 500
@@ -300,34 +299,9 @@ class HashRegistry:
                 h.update(chunk)
         return h.hexdigest()
 
-    async def has_changed(self, file_path: Path, doc_id: str) -> bool:
+    async def get_known_hash(self, doc_id: str) -> str | None:
         async with self.lock:
-            if doc_id not in self.doc_index:
-                return True
-            known_hash = self.doc_index[doc_id]
-
-        # mtime + size fast path
-        meta = self.data.get(known_hash, {})
-        if meta.get("size") is not None and meta.get("mtime") is not None:
-            try:
-                st = file_path.stat()
-                if st.st_size == meta["size"] and abs(st.st_mtime - meta["mtime"]) < 1.0:
-                    return False
-            except OSError:
-                pass
-
-        actual_hash = await asyncio.to_thread(self.compute_sync, file_path)
-        if actual_hash == known_hash:
-            try:
-                st = file_path.stat()
-                async with self.lock:
-                    if known_hash in self.data:
-                        self.data[known_hash]["size"]  = st.st_size
-                        self.data[known_hash]["mtime"] = st.st_mtime
-            except OSError:
-                pass
-            return False
-        return True
+            return self.doc_index.get(doc_id)
 
     async def check_part_and_register(
         self, part_path: Path, final_path: Path, doc_id: str, tur: str, digest: str
@@ -413,6 +387,32 @@ class Checkpoint:
         }
 
 
+class CoverageReport:
+    def __init__(self, path: Path):
+        self.path = path
+        self.lock = asyncio.Lock()
+        self.data = {
+            "generated_at": None,
+            "summary": {},
+            "per_type": [],
+        }
+
+    async def finalize(self, per_type: list[dict], summary: dict):
+        async with self.lock:
+            self.data = {
+                "generated_at": datetime.now().isoformat(),
+                "summary": summary,
+                "per_type": per_type,
+            }
+            await asyncio.to_thread(self._save_sync)
+
+    def _save_sync(self):
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = Path(str(self.path) + ".tmp")
+        tmp.write_text(json.dumps(self.data, ensure_ascii=False, indent=2), "utf-8")
+        tmp.replace(self.path)
+
+
 # ─── Loglama ──────────────────────────────────────────────────────────────────
 
 def setup_logging():
@@ -427,7 +427,7 @@ def setup_logging():
     )
 
 
-logger = logging.getLogger("mevzuatgovtr_v2")
+logger = logging.getLogger("mevzuatgov")
 
 
 # ─── HTTP Yardımcıları ────────────────────────────────────────────────────────
@@ -784,14 +784,12 @@ async def download_doc(
     doc_path  = out_dir / f"{tur}_{tertip}_{no}.doc"
     html_path = out_dir / f"{tur}_{tertip}_{no}.html"
     meta_path = out_dir / f"meta_{tur}_{tertip}_{no}.json"
-
-    # Mevcut dosya varsa hash kontrolü
+    existing_path: Path | None = None
     for existing in (pdf_path, doc_path, html_path):
-        if existing.exists():
-            if not await hash_registry.has_changed(existing, doc_id):
-                return {"doc_id": doc_id, "status": "skip",
-                        "format": existing.suffix[1:], "bytes": 0}
+        if existing.exists() and existing.stat().st_size > 0:
+            existing_path = existing
             break
+    known_hash = await hash_registry.get_known_hash(doc_id)
 
     fmt:         str | None   = None
     out_path:    Path | None  = None
@@ -895,6 +893,21 @@ async def download_doc(
             stats[fail_status] = stats.get(fail_status, 0) + 1
         return {"doc_id": doc_id, "status": fail_status, "format": "-", "bytes": 0}
 
+    if known_hash and digest == known_hash and existing_path is not None:
+        if part is not None:
+            part.unlink(missing_ok=True)
+        async with stats_lock:
+            stats["skip"] = stats.get("skip", 0) + 1
+        return {
+            "doc_id": doc_id,
+            "status": "skip",
+            "format": existing_path.suffix[1:],
+            "path": str(existing_path),
+            "bytes": existing_path.stat().st_size,
+        }
+
+    was_update = existing_path is not None and known_hash is not None and digest != known_hash
+
     # Duplicate kontrolü — rename öncesi
     orig_path = await hash_registry.check_part_and_register(part, out_path, doc_id, tur_slug, digest)
     if orig_path:
@@ -909,6 +922,8 @@ async def download_doc(
 
     # Atomik rename
     try:
+        if existing_path and existing_path != out_path and existing_path.exists():
+            existing_path.unlink(missing_ok=True)
         await asyncio.to_thread(part.replace, out_path)
     except Exception as e:
         logger.warning(f"  Rename hatası {doc_id}: {e}")
@@ -922,11 +937,12 @@ async def download_doc(
     meta = _build_meta(doc, tur_slug, fmt, total_bytes)
     await _write_meta(meta_path, meta)
 
+    final_status = "updated" if was_update else "ok"
     async with stats_lock:
-        stats["ok"]   = stats.get("ok", 0) + 1
+        stats[final_status] = stats.get(final_status, 0) + 1
         stats["byte"] = stats.get("byte", 0) + total_bytes
 
-    return {"doc_id": doc_id, "status": "ok", "format": fmt,
+    return {"doc_id": doc_id, "status": final_status, "format": fmt,
             "path": str(out_path), "bytes": total_bytes}
 
 
@@ -972,6 +988,7 @@ async def isle_tumu(
     checkpoint:       Checkpoint,
     hash_registry:    HashRegistry,
     removed_registry: RemovedDocsRegistry,
+    coverage_report:  CoverageReport,
     dry_run:          bool = False,
     doc_workers:      int  = FILE_CONC,
 ):
@@ -1046,7 +1063,7 @@ async def isle_tumu(
             tur_doc_map[tur_kodu] = grup_docs
 
         # ── Paralel indirme ────────────────────────────────────────────────────
-        _STATUS_KEYS = ["ok", "skip", "duplicate", "no_file", "request_failed",
+        _STATUS_KEYS = ["ok", "updated", "skip", "duplicate", "no_file", "request_failed",
                         "maintenance", "html_error", "blocked", "invalid_response",
                         "failed", "write_error"]
 
@@ -1103,12 +1120,13 @@ async def isle_tumu(
             if cur_done % 100 == 0:
                 async with stats_lock:
                     ok_n   = toplam_stats.get("ok", 0)
+                    upd_n  = toplam_stats.get("updated", 0)
                     skip_n = toplam_stats.get("skip", 0)
                     dup_n  = toplam_stats.get("duplicate", 0)
                     nf_n   = toplam_stats.get("no_file", 0)
                     err_n  = toplam_stats.get("failed", 0) + toplam_stats.get("write_error", 0)
                 logger.info(
-                    f"  [{cur_done}/{toplam}] ok:{ok_n} skip:{skip_n} "
+                    f"  [{cur_done}/{toplam}] ok:{ok_n} upd:{upd_n} skip:{skip_n} "
                     f"dup:{dup_n} yok:{nf_n} err:{err_n}"
                 )
 
@@ -1129,6 +1147,7 @@ async def isle_tumu(
                 "tur_kodu":         tur_kodu,
                 "listed":           tc["listed"],
                 "ok":               tc.get("ok", 0),
+                "updated":          tc.get("updated", 0),
                 "skip":             tc.get("skip", 0),
                 "duplicate":        tc.get("duplicate", 0),
                 "no_file":          tc.get("no_file", 0),
@@ -1148,13 +1167,80 @@ async def isle_tumu(
             tamamlandi   = True,
         )
 
-        # ── Rapor ─────────────────────────────────────────────────────────────
+        coverage_rows = []
+        total_expected = 0
+        total_processed = 0
+        for tur_kodu, tc in sorted(tur_sayaclar.items()):
+            expected = tc["listed"]
+            processed = (
+                tc.get("ok", 0)
+                + tc.get("updated", 0)
+                + tc.get("skip", 0)
+                + tc.get("duplicate", 0)
+                + tc.get("no_file", 0)
+                + tc.get("request_failed", 0)
+                + tc.get("maintenance", 0)
+                + tc.get("html_error", 0)
+                + tc.get("blocked", 0)
+                + tc.get("invalid_response", 0)
+                + tc.get("failed", 0)
+                + tc.get("write_error", 0)
+            )
+            coverage_rows.append({
+                "tur_kodu": tur_kodu,
+                "tur_adi": tur_adi_for(tur_kodu),
+                "tur_slug": tur_slug_for(tur_kodu),
+                "expected_count": expected,
+                "processed_count": processed,
+                "ok": tc.get("ok", 0),
+                "updated": tc.get("updated", 0),
+                "skip": tc.get("skip", 0),
+                "duplicate": tc.get("duplicate", 0),
+                "no_file": tc.get("no_file", 0),
+                "request_failed": tc.get("request_failed", 0),
+                "maintenance": tc.get("maintenance", 0),
+                "html_error": tc.get("html_error", 0),
+                "blocked": tc.get("blocked", 0),
+                "invalid_response": tc.get("invalid_response", 0),
+                "failed": tc.get("failed", 0) + tc.get("write_error", 0),
+                "write_error": tc.get("write_error", 0),
+                "coverage_status": "tam" if processed == expected else ("eksik" if processed < expected else "fazla"),
+            })
+            total_expected += expected
+            total_processed += processed
+
+        await coverage_report.finalize(
+            per_type=coverage_rows,
+            summary={
+                "listed_count": len(fresh_docs),
+                "expected_count": total_expected,
+                "processed_count": total_processed,
+                "ok": toplam_stats.get("ok", 0),
+                "updated": toplam_stats.get("updated", 0),
+                "skip": toplam_stats.get("skip", 0),
+                "duplicate": toplam_stats.get("duplicate", 0),
+                "no_file": toplam_stats.get("no_file", 0),
+                "request_failed": toplam_stats.get("request_failed", 0),
+                "maintenance": toplam_stats.get("maintenance", 0),
+                "html_error": toplam_stats.get("html_error", 0),
+                "blocked": toplam_stats.get("blocked", 0),
+                "invalid_response": toplam_stats.get("invalid_response", 0),
+                "failed": toplam_stats.get("failed", 0) + toplam_stats.get("write_error", 0),
+                "coverage_tam": sum(1 for row in coverage_rows if row["coverage_status"] == "tam"),
+                "coverage_eksik": sum(1 for row in coverage_rows if row["coverage_status"] == "eksik"),
+                "coverage_fazla": sum(1 for row in coverage_rows if row["coverage_status"] == "fazla"),
+            },
+        )
+
         mb = round(toplam_stats.get("byte", 0) / 1024 / 1024, 1)
         logger.info("")
         logger.info("=" * 65)
         logger.info(f"  INDIRME TAMAMLANDI")
         logger.info(f"  Toplam listelenen : {toplam:,}")
+        logger.info(f"  Coverage          : processed {total_processed:,} / expected {total_expected:,}")
+        logger.info(f"  Coverage raporu   : {COVERAGE_REPORT_FILE}")
         logger.info(f"  İndirilen (ok)    : {toplam_stats.get('ok', 0):,}")
+        logger.info(f"  Güncellenen       : {toplam_stats.get('updated', 0):,}")
         logger.info(f"  Atlanan (skip)    : {toplam_stats.get('skip', 0):,}")
         logger.info(f"  Duplicate         : {toplam_stats.get('duplicate', 0):,}")
         logger.info(f"  Dosya yok         : {toplam_stats.get('no_file', 0):,}")
@@ -1176,9 +1262,10 @@ async def isle_tumu(
             slug  = tur_slug_for(tur_kodu)
             nf_s  = f" yok:{tc.get('no_file', 0)}" if tc.get("no_file") else ""
             dup_s = f" dup:{tc.get('duplicate', 0)}" if tc.get("duplicate") else ""
+            upd_s = f" upd:{tc.get('updated', 0):5d}" if tc.get("updated") else " upd:    0"
             logger.info(
                 f"  [{tur_kodu:2d}] {adi:<40} "
-                f"ok:{tc.get('ok', 0):5d} skip:{tc.get('skip', 0):5d}{dup_s}{nf_s}  → {slug}/"
+                f"ok:{tc.get('ok', 0):5d}{upd_s} skip:{tc.get('skip', 0):5d}{dup_s}{nf_s}  → {slug}/"
             )
         logger.info("=" * 65)
 
@@ -1187,8 +1274,6 @@ async def isle_tumu(
 
 def main():
     parser = argparse.ArgumentParser(description="Specter.ai — mevzuat.gov.tr Async Downloader v2")
-    parser.add_argument("--doc-workers", type=int,   default=FILE_CONC,
-                        help=f"Eş zamanlı indirme sayısı (varsayılan {FILE_CONC})")
     parser.add_argument("--dry-run",     action="store_true",
                         help="İndirmeden listele")
     parser.add_argument("--reset",       action="store_true",
@@ -1206,11 +1291,12 @@ def main():
     checkpoint       = Checkpoint(CHECKPOINT_FILE)
     hash_registry    = HashRegistry(HASH_REGISTRY_FILE)
     removed_registry = RemovedDocsRegistry(REMOVED_DOCS_FILE)
+    coverage_report  = CoverageReport(COVERAGE_REPORT_FILE)
 
     logger.info("=" * 65)
     logger.info("  Specter.ai — mevzuat.gov.tr Async Downloader v2")
     logger.info(f"  Sorgu modu  : MevzuatTur=0, GenelArama=True")
-    logger.info(f"  Semaphore   : {args.doc_workers} eş zamanlı indirme")
+    logger.info(f"  Semaphore   : {FILE_CONC} eş zamanlı indirme")
     logger.info(f"  Çıktı dizini: {DATA_DIR.resolve()}")
     logger.info(f"  Dry-run     : {args.dry_run}")
     logger.info("=" * 65)
@@ -1237,9 +1323,9 @@ def main():
         return
 
     asyncio.run(isle_tumu(
-        checkpoint, hash_registry, removed_registry,
+        checkpoint, hash_registry, removed_registry, coverage_report,
         dry_run=args.dry_run,
-        doc_workers=args.doc_workers,
+        doc_workers=FILE_CONC,
     ))
 
 
