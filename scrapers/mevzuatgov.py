@@ -143,6 +143,28 @@ def validate_doc(data: bytes) -> bool:
     )
 
 
+def extract_text_from_html(data: bytes) -> str:
+    """Mevzuat.gov.tr HTML sayfasından düz metin çıkar (UTF-8).
+    Tek dosya standardı: HTML kaydedilmez, yalnızca .txt saklanır.
+    """
+    soup = BeautifulSoup(data.decode("utf-8", errors="replace"), "html.parser")
+    for tag in soup(["script", "style", "head", "nav", "footer"]):
+        tag.decompose()
+    body = soup.find("body") or soup
+    satirlar = []
+    for el in body.find_all(["p", "div", "td", "li", "h1", "h2", "h3", "h4", "span"]):
+        metin = el.get_text(separator=" ", strip=True)
+        if len(metin) > 10:
+            satirlar.append(metin)
+    seen: set[str] = set()
+    unique = []
+    for s in satirlar:
+        if s not in seen:
+            seen.add(s)
+            unique.append(s)
+    return "\n".join(unique)
+
+
 def validate_html_document(data: bytes) -> bool:
     if not data:
         return False
@@ -782,10 +804,10 @@ async def download_doc(
 
     pdf_path  = out_dir / f"{tur}_{tertip}_{no}.pdf"
     doc_path  = out_dir / f"{tur}_{tertip}_{no}.doc"
-    html_path = out_dir / f"{tur}_{tertip}_{no}.html"
+    txt_path  = out_dir / f"{tur}_{tertip}_{no}.txt"
     meta_path = out_dir / f"meta_{tur}_{tertip}_{no}.json"
     existing_path: Path | None = None
-    for existing in (pdf_path, doc_path, html_path):
+    for existing in (pdf_path, doc_path, txt_path):
         if existing.exists() and existing.stat().st_size > 0:
             existing_path = existing
             break
@@ -865,22 +887,26 @@ async def download_doc(
                     break
                 bl_part.unlink(missing_ok=True)
 
-        # 6️⃣ HTML fallback
+        # 6️⃣ HTML fallback → TXT (HTML kaydedilmez, düz metin çıkarılır)
         if out_path is None and doc.get("browse_url"):
             s, html_bytes = await fetch_with_retry(session, doc["browse_url"])
             last_status = s
             if s == 200 and html_bytes:
                 last_bytes = html_bytes[:512]
                 if validate_html_document(html_bytes):
-                    part = Path(str(html_path) + ".part")
+                    part = Path(str(txt_path) + ".part")
                     try:
-                        part.parent.mkdir(parents=True, exist_ok=True)
-                        async with aiofiles.open(part, "wb") as fh:
-                            await fh.write(html_bytes)
-                        total_bytes = len(html_bytes)
-                        digest      = hashlib.sha256(html_bytes).hexdigest()
-                        fmt         = "html"
-                        out_path    = html_path
+                        metin = extract_text_from_html(html_bytes)
+                        if not metin.strip():
+                            part = None
+                        else:
+                            part.parent.mkdir(parents=True, exist_ok=True)
+                            async with aiofiles.open(part, "w", encoding="utf-8") as fh:
+                                await fh.write(metin)
+                            total_bytes = len(metin.encode("utf-8"))
+                            digest      = hashlib.sha256(metin.encode("utf-8")).hexdigest()
+                            fmt         = "txt"
+                            out_path    = txt_path
                     except Exception:
                         if part:
                             part.unlink(missing_ok=True)

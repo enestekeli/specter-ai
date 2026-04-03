@@ -441,23 +441,20 @@ def download_doc(
     """
     Tek bir dokümanı indir ve kaydet.
     PDF → .pdf olarak sakla.
-    HTML (Word export) → .html + .txt olarak sakla.
+    HTML (Word export) → .txt olarak sakla (HTML kaydedilmez).
     Returns: {"doc_id", "status", "format", "path", "bytes"}
     status değerleri: ok | skip | duplicate | failed | write_error | empty_html | unknown_type
     """
     doc_id    = doc["doc_id"]
     meta_path = kurum_dir / f"meta_{doc_id}.json"
     existing_path = None
-    existing_txt_path = None
     url       = DOC_URL.format(doc_id=doc_id)
 
     # Zaten indirilmiş mi? Hash ile içerik değişikliği kontrolü.
-    for ext in (".pdf", ".html", ".rtf", ".docx"):
+    for ext in (".pdf", ".txt", ".rtf", ".docx"):
         existing = kurum_dir / f"{doc_id}{ext}"
         if existing.exists() and existing.stat().st_size > 0:
             existing_path = existing
-            if ext == ".html":
-                existing_txt_path = kurum_dir / f"{doc_id}.txt"
             break
 
     if dry_run:
@@ -538,34 +535,42 @@ def download_doc(
 
         fmt = out_path.suffix[1:]
 
-    # ─── HTML (Word Export) ───────────────────────────────────────────────────
+    # ─── HTML (Word Export) → TXT ─────────────────────────────────────────────
     elif "html" in content_type:
         raw_bytes = r.content
         toplam_byte = len(raw_bytes)
 
         # Çok küçükse muhtemelen hata sayfası
         if toplam_byte < 1000:
-            return {"doc_id": doc_id, "status": "empty_html", "format": "html", "path": "", "bytes": 0}
+            return {"doc_id": doc_id, "status": "empty_html", "format": "txt", "path": "", "bytes": 0}
 
-        out_path  = kurum_dir / f"{doc_id}.html"
-        part_path = kurum_dir / f"{doc_id}.html.part"
+        # Ham HTML kaydetmek yerine direkt düz metin çıkar — tek dosya standardı
         try:
-            # Fix 1: Atomik yazım — önce .part dosyasına yaz
-            part_path.write_bytes(raw_bytes)
+            metin = extract_text_from_word_html(raw_bytes)
         except Exception as e:
-            logger.error(f"HTML yazma hatası {doc_id}: {e}")
+            logger.warning(f"Metin çıkarma hatası {doc_id}: {e}")
+            return {"doc_id": doc_id, "status": "write_error", "format": "txt", "path": "", "bytes": 0}
+
+        if not metin.strip():
+            return {"doc_id": doc_id, "status": "empty_html", "format": "txt", "path": "", "bytes": 0}
+
+        out_path  = kurum_dir / f"{doc_id}.txt"
+        part_path = kurum_dir / f"{doc_id}.txt.part"
+        try:
+            part_path.write_text(metin, encoding="utf-8")
+        except Exception as e:
+            logger.error(f"TXT yazma hatası {doc_id}: {e}")
             if part_path.exists():
                 part_path.unlink()
-            return {"doc_id": doc_id, "status": "write_error", "format": "html", "path": "", "bytes": 0}
+            return {"doc_id": doc_id, "status": "write_error", "format": "txt", "path": "", "bytes": 0}
 
-        # Fix 1: Atomik rename — hash + rename
         remote_hash = hash_registry.compute(part_path)
         known_hash = hash_registry.get_known_hash(doc_id)
         if existing_path and known_hash == remote_hash:
             part_path.unlink()
             return {
                 "doc_id": doc_id, "status": "skip",
-                "format": "html", "path": str(existing_path),
+                "format": "txt", "path": str(existing_path),
                 "bytes": existing_path.stat().st_size
             }
         kurum_slug = kurum_dir.name
@@ -573,28 +578,13 @@ def download_doc(
             existing_path.unlink()
         orig = hash_registry.check_and_register(part_path, doc_id, kurum_slug)
         if orig:
-            logger.debug(f"Duplicate HTML {doc_id} → orijinal: {orig}")
+            logger.debug(f"Duplicate TXT {doc_id} → orijinal: {orig}")
             part_path.unlink()
-            return {"doc_id": doc_id, "status": "duplicate", "format": "html", "path": orig, "bytes": toplam_byte}
-        part_path.replace(out_path)  # replace() hedef varsa üzerine yazar (Windows safe)
+            return {"doc_id": doc_id, "status": "duplicate", "format": "txt", "path": orig, "bytes": toplam_byte}
+        part_path.replace(out_path)
 
-        # Düz metin de çıkar (.txt) — ETL için hızlı erişim — atomik yazım
-        if existing_txt_path and existing_txt_path.exists():
-            existing_txt_path.unlink()
-
-        txt_path = kurum_dir / f"{doc_id}.txt"
-        txt_part = Path(str(txt_path) + ".part")
-        try:
-            metin = extract_text_from_word_html(raw_bytes)
-            if metin.strip():
-                txt_part.write_text(metin, encoding="utf-8")
-                txt_part.replace(txt_path)
-        except Exception as e:
-            logger.warning(f"Metin çıkarma hatası {doc_id}: {e}")
-            if txt_part.exists():
-                txt_part.unlink()
-
-        fmt = "html"
+        toplam_byte = out_path.stat().st_size
+        fmt = "txt"
 
     else:
         logger.warning(f"Bilinmeyen content-type={content_type}: {url}")
