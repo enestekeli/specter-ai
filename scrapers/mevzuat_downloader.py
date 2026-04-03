@@ -451,7 +451,7 @@ def download_doc(
     url       = DOC_URL.format(doc_id=doc_id)
 
     # Zaten indirilmiş mi? Hash ile içerik değişikliği kontrolü.
-    for ext in (".pdf", ".txt", ".rtf", ".docx"):
+    for ext in (".pdf", ".txt", ".doc", ".rtf", ".docx"):
         existing = kurum_dir / f"{doc_id}{ext}"
         if existing.exists() and existing.stat().st_size > 0:
             existing_path = existing
@@ -497,6 +497,10 @@ def download_doc(
             elif header.startswith(b"{\\rt"):
                 alt_ext = ".rtf"
                 alt_fmt = "rtf"
+            elif header == b"\xd0\xcf\x11\xe0":
+                # OLE2 compound document — eski .doc formatı
+                alt_ext = ".doc"
+                alt_fmt = "doc"
 
             if alt_ext is None:
                 logger.warning(f"PDF değil (header={header!r}): {doc_id}")
