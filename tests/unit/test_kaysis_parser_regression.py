@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[2]
 KMS_SOURCE_DIR = ROOT / "sources" / "kms"
 TOOLS_DIR = ROOT / "tools"
 FIXTURES_DIR = ROOT / "tests" / "fixtures" / "kaysis"
-WORKTREE_SCRAPER = ROOT / ".claude" / "worktrees" / "happy-mendeleev" / "scrapers" / "kaysis_kurum_scraper.py"
+WORKTREE_SCRAPER = ROOT / "tools" / "kaysis_kurum_scraper.py"
 
 sys.path.insert(0, str(KMS_SOURCE_DIR))
 sys.path.insert(0, str(TOOLS_DIR))
