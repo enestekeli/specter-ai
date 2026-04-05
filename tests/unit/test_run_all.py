@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import argparse
 import json
 import sys
 from datetime import datetime
@@ -70,8 +71,44 @@ def test_run_single_source_reads_generated_run_summary(monkeypatch: pytest.Monke
     result = run_all.run_single_source("kms")
 
     assert result["status"] == "partial"
+    assert result["status_origin"] == "run_summary"
     assert result["run_summary_exists"] is True
     assert result["source_run_summary"] == {"status": "partial"}
+    assert result["timeout_seconds"] > 0
+    assert result["stdout_path"].endswith(".log")
+    assert result["stderr_path"].endswith(".log")
+
+
+def test_run_single_source_falls_back_to_returncode_status(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
+    summary_path = tmp_path / "run_summary.json"
+
+    monkeypatch.setattr(run_all.run_source, "build_command", lambda *args, **kwargs: [sys.executable, "dummy.py"])
+    monkeypatch.setattr(
+        run_all.subprocess,
+        "run",
+        lambda *args, **kwargs: type("Completed", (), {"returncode": 1, "stdout": "", "stderr": "boom"})(),
+    )
+    monkeypatch.setattr(run_all, "source_run_summary_path", lambda source: summary_path)
+
+    result = run_all.run_single_source("kms")
+
+    assert result["status"] == "failed"
+    assert result["status_origin"] == "returncode_fallback"
+
+
+def test_run_single_source_marks_timeout(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
+    summary_path = tmp_path / "run_summary.json"
+
+    monkeypatch.setattr(run_all.run_source, "build_command", lambda *args, **kwargs: [sys.executable, "dummy.py"])
+    monkeypatch.setattr(run_all, "_tee_process", lambda *args, **kwargs: (124, True))
+    monkeypatch.setattr(run_all, "source_run_summary_path", lambda source: summary_path)
+
+    result = run_all.run_single_source("kms")
+
+    assert result["status"] == "failed"
+    assert result["status_origin"] == "subprocess_timeout"
+    assert result["timed_out"] is True
+    assert result["returncode"] == 124
 
 
 def test_build_global_summary_can_be_extended_with_monitoring():
@@ -85,3 +122,115 @@ def test_build_global_summary_can_be_extended_with_monitoring():
     payload["monitoring"] = {"alerts_count": 1}
 
     assert payload["monitoring"]["alerts_count"] == 1
+
+
+def test_build_global_summary_includes_status_origin():
+    started_at = datetime(2026, 4, 5, 10, 0, 0)
+    finished_at = datetime(2026, 4, 5, 10, 5, 0)
+    payload = run_all.build_global_summary(
+        [
+            {
+                "source": "kms",
+                "status": "success",
+                "status_origin": "run_summary",
+                "returncode": 0,
+                "duration_seconds": 10.0,
+                "run_summary_path": "a",
+                "run_summary_exists": True,
+            }
+        ],
+        started_at=started_at,
+        finished_at=finished_at,
+    )
+
+    assert payload["results"][0]["status_origin"] == "run_summary"
+    assert payload["results"][0]["stdout_path"] is None
+    assert payload["results"][0]["stderr_path"] is None
+
+
+def test_source_output_dir_comes_from_shared_registry():
+    path = run_all.source_output_dir("rekabet")
+
+    assert path == ROOT / "data" / "raw" / "rekabet_kurumu_kararlari"
+
+
+def test_retry_failed_results_retries_failed_source(monkeypatch: pytest.MonkeyPatch):
+    calls: list[tuple[str, int]] = []
+
+    def fake_run_single_source(source, **kwargs):
+        attempt = kwargs.get("attempt", 1)
+        calls.append((source, attempt))
+        return {
+            "source": source,
+            "status": "success" if attempt == 2 else "failed",
+            "returncode": 0 if attempt == 2 else 1,
+            "attempt": attempt,
+            "duration_seconds": 1.0,
+            "run_summary_path": "a",
+            "run_summary_exists": True,
+            "status_origin": "run_summary",
+            "timed_out": False,
+            "stdout_path": None,
+            "stderr_path": None,
+        }
+
+    monkeypatch.setattr(run_all, "run_single_source", fake_run_single_source)
+    monkeypatch.setattr(run_all.time, "sleep", lambda *_args, **_kwargs: None)
+
+    results = run_all.retry_failed_results(
+        [{"source": "kms", "status": "failed"}],
+        retries=2,
+        retry_backoff_seconds=0.1,
+        dry_run=False,
+        limit=None,
+        passthrough=[],
+        print_command=False,
+    )
+
+    assert calls == [("kms", 2)]
+    assert results[0]["status"] == "success"
+
+
+def test_main_returns_failure_when_status_failed_even_if_returncode_zero(monkeypatch: pytest.MonkeyPatch):
+    args = argparse.Namespace(
+        sources=["kms"],
+        dry_run=False,
+        limit=None,
+        parallel=1,
+        quiet=False,
+        notify=None,
+        notify_target=None,
+        alert=None,
+        alert_target=None,
+        error_threshold=0.05,
+        coverage_drop_threshold=0.05,
+        print_commands=False,
+        retry_failed=0,
+        retry_backoff_seconds=0.1,
+    )
+
+    monkeypatch.setattr(run_all, "parse_args", lambda: (args, []))
+    monkeypatch.setattr(
+        run_all,
+        "run_single_source",
+        lambda *args, **kwargs: {
+            "source": "kms",
+            "status": "failed",
+            "returncode": 0,
+            "duration_seconds": 1.0,
+            "run_summary_path": "a",
+            "run_summary_exists": True,
+            "status_origin": "run_summary",
+            "timed_out": False,
+            "stdout_path": None,
+            "stderr_path": None,
+        },
+    )
+    monkeypatch.setattr(run_all, "write_global_summary", lambda payload: Path("dummy.json"))
+    monkeypatch.setattr(
+        run_all,
+        "evaluate_results",
+        lambda *args, **kwargs: {"alerts": [], "sources": []},
+    )
+
+    assert run_all.main() == 1

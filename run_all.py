@@ -4,11 +4,11 @@ import argparse
 import json
 import subprocess
 import sys
+import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime
 from pathlib import Path
 from typing import Any
-from urllib import request
 
 import run_source
 from specter.monitoring import (
@@ -16,26 +16,20 @@ from specter.monitoring import (
     DEFAULT_ERROR_RATE_THRESHOLD,
     dispatch_alerts,
     evaluate_results,
+    post_webhook_with_retry,
 )
+from specter.source_registry import get_source_config, source_keys
 
 
 ROOT_DIR = Path(__file__).resolve().parent
 GLOBAL_RUN_SUMMARY_FILE = ROOT_DIR / "data" / "raw" / "global_run_summary.json"
 MONITORING_STATE_FILE = ROOT_DIR / "data" / "registry" / "monitoring_state.json"
 ALERT_LOG_FILE = ROOT_DIR / "logs" / "monitoring" / "alerts.jsonl"
-RAW_SUBDIRS = {
-    "kms": "mevzuat",
-    "aihm": "aihm_turkiye_kararlari",
-    "aym_norm": "aym_norm_kararlar",
-    "aym_siyasi_parti": "aym_siyasi_parti_kararlari",
-    "detsis": "detsis_kaysis",
-    "rekabet": "rekabet_kurumu_kararlari",
-    "mevzuatgov": "mevzuatgov",
-}
+RUN_ALL_LOG_DIR = ROOT_DIR / "logs" / "run_all"
 
 
 def source_output_dir(source: str) -> Path:
-    return ROOT_DIR / "data" / "raw" / RAW_SUBDIRS[source]
+    return ROOT_DIR / "data" / "raw" / get_source_config(source).output_subdir
 
 
 def source_run_summary_path(source: str) -> Path:
@@ -48,6 +42,76 @@ def load_json_if_exists(path: Path) -> dict[str, Any] | None:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+def source_process_log_paths(source: str, *, started_at: datetime, attempt: int = 1) -> tuple[Path, Path]:
+    stamp = started_at.strftime("%Y%m%d_%H%M%S")
+    base_dir = RUN_ALL_LOG_DIR / source
+    base_dir.mkdir(parents=True, exist_ok=True)
+    return (
+        base_dir / f"{stamp}_attempt{attempt}_stdout.log",
+        base_dir / f"{stamp}_attempt{attempt}_stderr.log",
+    )
+
+
+def _tee_process(
+    command: list[str],
+    *,
+    cwd: Path,
+    stdout_path: Path,
+    stderr_path: Path,
+    timeout_seconds: int,
+    live: bool = True,
+    prefix: str = "",
+) -> tuple[int, bool]:
+    """Subprocess'i çalıştır; her satırı hem log dosyasına hem terminale yaz.
+
+    Returns: (returncode, timed_out)
+    """
+    import threading
+
+    proc = subprocess.Popen(
+        command,
+        cwd=cwd,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+    )
+
+    stdout_path.parent.mkdir(parents=True, exist_ok=True)
+    stderr_path.parent.mkdir(parents=True, exist_ok=True)
+
+    def drain(pipe, log_path: Path, terminal: bool):
+        with log_path.open("w", encoding="utf-8", newline="\n") as fh:
+            for line in pipe:
+                fh.write(line)
+                fh.flush()
+                if terminal and live:
+                    sys.stdout.write(f"{prefix}{line}")
+                    sys.stdout.flush()
+
+    t_out = threading.Thread(target=drain, args=(proc.stdout, stdout_path, True), daemon=True)
+    t_err = threading.Thread(target=drain, args=(proc.stderr, stderr_path, True), daemon=True)
+    t_out.start()
+    t_err.start()
+
+    timed_out = False
+    try:
+        proc.wait(timeout=timeout_seconds)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+        timed_out = True
+    finally:
+        t_out.join()
+        t_err.join()
+
+    if timed_out:
+        with stderr_path.open("a", encoding="utf-8") as fh:
+            fh.write(f"\nTimed out after {timeout_seconds}s\n")
+
+    return proc.returncode if not timed_out else 124, timed_out
+
+
 def run_single_source(
     source: str,
     *,
@@ -55,6 +119,8 @@ def run_single_source(
     limit: int | None = None,
     passthrough: list[str] | None = None,
     print_command: bool = False,
+    attempt: int = 1,
+    quiet: bool = False,
 ) -> dict[str, Any]:
     started_at = datetime.now()
     command = run_source.build_command(
@@ -63,15 +129,22 @@ def run_single_source(
         limit=limit,
         passthrough=passthrough or [],
     )
+    source_config = get_source_config(source)
     if print_command:
         print(" ".join(command))
 
-    completed = subprocess.run(
+    stdout_path, stderr_path = source_process_log_paths(source, started_at=started_at, attempt=attempt)
+    prefix = f"[{source}] " if not quiet else ""
+    returncode, timed_out = _tee_process(
         command,
         cwd=ROOT_DIR,
-        capture_output=True,
-        text=True,
+        stdout_path=stdout_path,
+        stderr_path=stderr_path,
+        timeout_seconds=source_config.timeout_seconds,
+        live=not quiet,
+        prefix=prefix,
     )
+    completed = type("Completed", (), {"returncode": returncode})()
     finished_at = datetime.now()
     run_summary_path = source_run_summary_path(source)
     source_summary = load_json_if_exists(run_summary_path)
@@ -80,21 +153,60 @@ def run_single_source(
         "source": source,
         "command": command,
         "returncode": int(completed.returncode),
+        "attempt": attempt,
         "started_at": started_at.isoformat(),
         "finished_at": finished_at.isoformat(),
         "duration_seconds": round((finished_at - started_at).total_seconds(), 3),
-        "stdout": completed.stdout,
-        "stderr": completed.stderr,
+        "stdout_path": str(stdout_path),
+        "stderr_path": str(stderr_path),
         "run_summary_path": str(run_summary_path),
         "run_summary_exists": run_summary_path.exists(),
         "source_run_summary": source_summary,
+        "timeout_seconds": source_config.timeout_seconds,
+        "timed_out": timed_out,
     }
-    result["status"] = (
-        source_summary.get("status")
-        if source_summary and source_summary.get("status")
-        else ("success" if completed.returncode == 0 else "failed")
-    )
+    if timed_out:
+        result["status"] = "failed"
+        result["status_origin"] = "subprocess_timeout"
+    elif source_summary and source_summary.get("status"):
+        result["status"] = source_summary["status"]
+        result["status_origin"] = "run_summary"
+    else:
+        result["status"] = "success" if completed.returncode == 0 else "failed"
+        result["status_origin"] = "returncode_fallback"
     return result
+
+
+def retry_failed_results(
+    results: list[dict[str, Any]],
+    *,
+    retries: int,
+    retry_backoff_seconds: float,
+    dry_run: bool,
+    limit: int | None,
+    passthrough: list[str],
+    print_command: bool,
+    quiet: bool = False,
+) -> list[dict[str, Any]]:
+    updated_results = list(results)
+    index_by_source = {result["source"]: idx for idx, result in enumerate(updated_results)}
+    for source in [result["source"] for result in updated_results if result["status"] == "failed"]:
+        latest = updated_results[index_by_source[source]]
+        for attempt in range(2, retries + 2):
+            time.sleep(retry_backoff_seconds * (attempt - 1))
+            latest = run_single_source(
+                source,
+                dry_run=dry_run,
+                limit=limit,
+                passthrough=passthrough,
+                print_command=print_command,
+                attempt=attempt,
+                quiet=quiet,
+            )
+            updated_results[index_by_source[source]] = latest
+            if latest["status"] != "failed":
+                break
+    return updated_results
 
 
 def build_global_summary(
@@ -123,9 +235,14 @@ def build_global_summary(
                 "source": result["source"],
                 "status": result["status"],
                 "returncode": result["returncode"],
+                "status_origin": result.get("status_origin", "unknown"),
+                "attempt": result.get("attempt", 1),
                 "duration_seconds": result["duration_seconds"],
                 "run_summary_path": result["run_summary_path"],
                 "run_summary_exists": result["run_summary_exists"],
+                "timed_out": result.get("timed_out", False),
+                "stdout_path": result.get("stdout_path"),
+                "stderr_path": result.get("stderr_path"),
             }
             for result in results
         ],
@@ -163,10 +280,8 @@ def notify(payload: dict[str, Any], *, mode: str, target: str | None = None) -> 
     if mode == "webhook":
         if not target:
             raise ValueError("--notify-target is required for webhook notifications")
-        data = json.dumps({"message": message, "summary": payload}, ensure_ascii=False).encode("utf-8")
-        req = request.Request(target, data=data, headers={"Content-Type": "application/json"}, method="POST")
-        with request.urlopen(req, timeout=15):
-            return
+        post_webhook_with_retry(target, {"message": message, "summary": payload})
+        return
     raise ValueError(f"Unknown notify mode: {mode}")
 
 
@@ -175,8 +290,8 @@ def parse_args() -> tuple[argparse.Namespace, list[str]]:
     parser.add_argument(
         "--sources",
         nargs="+",
-        choices=sorted(run_source.SOURCE_SCRIPTS.keys()),
-        default=sorted(run_source.SOURCE_SCRIPTS.keys()),
+        choices=source_keys(),
+        default=source_keys(),
         help="Subset of sources to run",
     )
     parser.add_argument("--dry-run", action="store_true", help="Pass dry-run to sources that support it")
@@ -214,12 +329,28 @@ def parse_args() -> tuple[argparse.Namespace, list[str]]:
         help="Alert when coverage ratio drops more than this amount versus previous run",
     )
     parser.add_argument("--print-commands", action="store_true", help="Print resolved commands before running")
+    parser.add_argument("--quiet", action="store_true", help="Scraper çıktısını terminale basma, sadece log dosyasına yaz")
+    parser.add_argument(
+        "--retry-failed",
+        type=int,
+        default=0,
+        help="Retry failed sources this many times",
+    )
+    parser.add_argument(
+        "--retry-backoff-seconds",
+        type=float,
+        default=2.0,
+        help="Base backoff between failed-source retries",
+    )
     return parser.parse_known_args()
 
 
 def main() -> int:
     args, passthrough = parse_args()
     started_at = datetime.now()
+
+    # Paralel modda birden fazla kaynak aynı anda terminale yazarsa karışır — quiet zorla
+    quiet = args.quiet or args.parallel > 1
 
     results: list[dict[str, Any]] = []
     if args.parallel <= 1:
@@ -231,6 +362,7 @@ def main() -> int:
                     limit=args.limit,
                     passthrough=passthrough,
                     print_command=args.print_commands,
+                    quiet=quiet,
                 )
             )
     else:
@@ -243,12 +375,25 @@ def main() -> int:
                     limit=args.limit,
                     passthrough=passthrough,
                     print_command=args.print_commands,
+                    attempt=1,
+                    quiet=True,  # paralel modda her zaman sessiz
                 ): source
                 for source in args.sources
             }
             for future in as_completed(futures):
                 results.append(future.result())
         results.sort(key=lambda item: args.sources.index(item["source"]))
+
+    if args.retry_failed > 0 and any(result["status"] == "failed" for result in results):
+        results = retry_failed_results(
+            results,
+            retries=args.retry_failed,
+            retry_backoff_seconds=args.retry_backoff_seconds,
+            dry_run=args.dry_run,
+            limit=args.limit,
+            passthrough=passthrough,
+            print_command=args.print_commands,
+        )
 
     finished_at = datetime.now()
     summary = build_global_summary(results, started_at=started_at, finished_at=finished_at, parallel=args.parallel)
@@ -272,7 +417,7 @@ def main() -> int:
     if args.alert and monitoring["alerts"]:
         dispatch_alerts(monitoring["alerts"], mode=args.alert, target=args.alert_target)
 
-    if any(result["returncode"] != 0 for result in results):
+    if any(result["status"] == "failed" for result in results):
         return 1
     return 0
 
