@@ -1,0 +1,29 @@
+[
+  {
+    "doc_id": "40001",
+    "baslik": "Kurum Yönetmeliği Birinci Madde",
+    "kategori": "yonetmelik",
+    "rg_tarih": "2024-05-08",
+    "rg_sayi": "32540",
+    "mevzuat_no": "4/12578",
+    "kms_url": "https://kms.kaysis.gov.tr/Home/Goster/40001"
+  },
+  {
+    "doc_id": "40002",
+    "baslik": "Kurum Yönetmeliği İkinci Madde",
+    "kategori": "yonetmelik",
+    "rg_tarih": "2024-06-10",
+    "rg_sayi": "32573",
+    "mevzuat_no": null,
+    "kms_url": "https://kms.kaysis.gov.tr/Home/Goster/40002"
+  },
+  {
+    "doc_id": "50001",
+    "baslik": "2024/1",
+    "kategori": "genelge",
+    "rg_tarih": "2024-01-01",
+    "rg_sayi": "32400",
+    "mevzuat_no": null,
+    "kms_url": "https://kms.kaysis.gov.tr/Home/Goster/50001"
+  }
+]

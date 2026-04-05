@@ -1,0 +1,49 @@
+{
+  "resultcount": 205,
+  "results": [
+    {
+      "columns": {
+        "itemid": "001-230001",
+        "docname": "Yalcin v. Turkiye",
+        "appno": "12345/17",
+        "respondent": "TUR",
+        "doctype": "JUDGMENT",
+        "judgementdate": "2025-03-18",
+        "decisiondate": "",
+        "importance": "2",
+        "article": "6, 10",
+        "conclusion": "Violation of Art. 6; Violation of Art. 10",
+        "documentcollectionid2": "JUDGMENTS",
+        "languageisocode": "ENG",
+        "kpdate": "2025-03-18T00:00:00",
+        "originatingbody": "Second Section",
+        "representedby": "lawyer"
+      }
+    },
+    {
+      "columns": {
+        "itemid": "001-230002",
+        "docname": "Demir v. Turkiye",
+        "appno": "77889/19",
+        "respondent": "TUR",
+        "doctype": "DECISION",
+        "judgementdate": "",
+        "decisiondate": "2025-01-09",
+        "importance": "3",
+        "article": "5",
+        "conclusion": "No violation of Art. 5",
+        "documentcollectionid2": "DECISIONS",
+        "languageisocode": "ENG",
+        "kpdate": "2025-01-09T00:00:00",
+        "originatingbody": "Committee",
+        "representedby": ""
+      }
+    },
+    {
+      "columns": {
+        "itemid": "   ",
+        "docname": "Ignore me"
+      }
+    }
+  ]
+}

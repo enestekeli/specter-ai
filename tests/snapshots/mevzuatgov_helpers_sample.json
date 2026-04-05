@@ -1,0 +1,30 @@
+{
+  "slugify": "cumhurbaskanligi_genelgesi_ornetk",
+  "parse_date_dmY": {
+    "with_value": "2024-05-08",
+    "without_value": null
+  },
+  "tur_info": {
+    "known_slug": "cb_genelge",
+    "known_name": "Cumhurbaşkanlığı Genelgesi",
+    "unknown_slug": "diger_tur99",
+    "unknown_name": "Bilinmeyen Tur 99"
+  },
+  "validation": {
+    "pdf": true,
+    "doc_zip": true,
+    "doc_html": false,
+    "html_valid": true,
+    "html_invalid": false,
+    "html_text": "Mevzuat No 123\nMadde 1 - Deneme metni.\nResmi Gazete Tarihi: 01.01.2024",
+    "failures": {
+      "request_failed": "request_failed",
+      "no_file": "no_file",
+      "maintenance_status": "maintenance",
+      "blocked": "blocked",
+      "html_error": "html_error",
+      "maintenance_html": "maintenance",
+      "invalid_empty": "invalid_response"
+    }
+  }
+}

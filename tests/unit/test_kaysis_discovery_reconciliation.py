@@ -13,17 +13,31 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 MODULE_PATHS = [
-    ROOT / "scrapers" / "kaysis_kurum_scraper.py",
-    ROOT / ".claude" / "worktrees" / "happy-mendeleev" / "scrapers" / "kaysis_kurum_scraper.py",
+    ROOT / "tools" / "kaysis_kurum_scraper.py",
 ]
 
 
 def load_module(module_path: Path):
-    spec = importlib.util.spec_from_file_location(module_path.stem + "_" + module_path.parent.name, module_path)
-    module = importlib.util.module_from_spec(spec)
-    assert spec.loader is not None
-    spec.loader.exec_module(module)
-    return module
+    import sys
+    parent = str(module_path.parent)
+    inserted = parent not in sys.path
+    if inserted:
+        sys.path.insert(0, parent)
+    # Önceki testlerin enjekte ettiği stub'ı geçici olarak kaldır;
+    # modül gerçek kaysis_common'ı import etsin.
+    prev_kaysis_common = sys.modules.pop("kaysis_common", None)
+    try:
+        spec = importlib.util.spec_from_file_location(module_path.stem + "_" + module_path.parent.name, module_path)
+        module = importlib.util.module_from_spec(spec)
+        assert spec.loader is not None
+        spec.loader.exec_module(module)
+        return module
+    finally:
+        if inserted:
+            sys.path.remove(parent)
+        # Stub varsa geri koy, yoksa bırak (gerçek modül sys.modules'da kalır)
+        if prev_kaysis_common is not None:
+            sys.modules["kaysis_common"] = prev_kaysis_common
 
 
 @pytest.mark.parametrize("module_path", MODULE_PATHS)

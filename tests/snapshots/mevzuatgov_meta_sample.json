@@ -1,0 +1,17 @@
+{
+  "doc_id": "22.5.123",
+  "tur_kodu": 22,
+  "tur_adi": "Cumhurbaşkanlığı Genelgesi",
+  "tur_slug": "cb_genelge",
+  "mevzuat_no": "123",
+  "mevzuat_tertip": "5",
+  "mevzuat_adi": "Örnek Cumhurbaşkanlığı Genelgesi",
+  "rg_tarihi": "2024-05-08",
+  "rg_sayisi": "32540",
+  "kabul_tarihi": "2024-05-01",
+  "format": "pdf",
+  "pdf_url": "https://www.mevzuat.gov.tr/MevzuatMetin/22.5.123.pdf",
+  "boyut_byte": 4096,
+  "indirme_tarihi": "2026-04-05T10:30:00",
+  "duplicate_of": "data/raw/mevzuatgov/cb_genelge/22_5_122.pdf"
+}

@@ -1,0 +1,82 @@
+{
+  "master": {
+    "1001": {
+      "detsisNo": 1001,
+      "birimAdi": "Ornek Bakanlik",
+      "kategoriAdi": "Bakanlik",
+      "statuAdi": "Aktif",
+      "kurumHiyerarsisi": "T.C. Ornek Bakanlik",
+      "source_presets": [
+        "bakanlik"
+      ]
+    },
+    "2002": {
+      "detsisNo": 2002,
+      "birimAdi": "Ortak Kurum",
+      "kategoriAdi": "Kurum",
+      "statuAdi": "Aktif",
+      "kurumHiyerarsisi": "T.C. Ortak Kurum",
+      "source_presets": [
+        "bagimsiz_duzenleyici",
+        "bakanlik"
+      ]
+    },
+    "3003": {
+      "detsisNo": 3003,
+      "birimAdi": "Bagimsiz Kurum",
+      "kategoriAdi": "Kurulus",
+      "statuAdi": "Aktif",
+      "kurumHiyerarsisi": "T.C. Bagimsiz Kurum",
+      "source_presets": [
+        "bagimsiz_duzenleyici"
+      ]
+    }
+  },
+  "summary": {
+    "generated_at": "2026-04-05T10:30:00",
+    "official_totals": {
+      "toplamAnaKurumBirimSayisi": 3
+    },
+    "preset_order": [
+      "bakanlik",
+      "bagimsiz_duzenleyici"
+    ],
+    "preset_count": 2,
+    "master_total": 3,
+    "preset_summaries": [
+      {
+        "preset": "bakanlik",
+        "slug": "bakanliklar",
+        "kategori_id": 19,
+        "statu_ids": [
+          315
+        ],
+        "ozellikli_tur_ids": null,
+        "name_contains": null,
+        "api_total": 2,
+        "collected_total": 2,
+        "master_added": 2,
+        "master_updated": 0,
+        "master_skipped": 0,
+        "master_running_total": 2
+      },
+      {
+        "preset": "bagimsiz_duzenleyici",
+        "slug": "bagimsiz_duzenleyici_kuruluslar",
+        "kategori_id": 210,
+        "statu_ids": [
+          44
+        ],
+        "ozellikli_tur_ids": null,
+        "name_contains": null,
+        "api_total": 2,
+        "collected_total": 2,
+        "master_added": 1,
+        "master_updated": 1,
+        "master_skipped": 0,
+        "master_running_total": 3
+      }
+    ],
+    "clean_removed_count": 2
+  }
+}

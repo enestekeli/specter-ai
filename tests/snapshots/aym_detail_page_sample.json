@@ -1,0 +1,58 @@
+{
+  "year": "2025",
+  "no": "274",
+  "karar_id": "2025_274",
+  "pdf_url": "https://normkararlarbilgibankasi.anayasa.gov.tr/Dosyalar/Kararlar/KararPDF/2025-274-nrm.pdf",
+  "donemi": "2025",
+  "karar_no": "K.2025/274",
+  "esas_no": "E.2025/141",
+  "ilk_inceleme_tarihi": "2025-02-12",
+  "karar_tarihi": "2025-03-18",
+  "karar_turu": "Esas - İptal",
+  "basvuru_turu": "İtiraz",
+  "basin_duyurusu": "Var",
+  "karsi_oy": "Yok",
+  "yururluk_erteleme": "6 ay",
+  "raportör": "Ayşe Demir",
+  "rg_tarihi": "2025-04-01",
+  "rg_sayisi": "32507",
+  "normlar": [
+    {
+      "kanun_no": "5271",
+      "kanun_adi": "Ceza Muhakemesi Kanunu",
+      "madde_no": "231",
+      "sonuc": "İptal",
+      "gerekce": "Belirlilik",
+      "anayasa_maddeleri": [
+        "2",
+        "13"
+      ],
+      "erteleme_suresi": "6 ay"
+    },
+    {
+      "kanun_no": "5271",
+      "kanun_adi": "Ceza Muhakemesi Kanunu",
+      "madde_no": "287",
+      "sonuc": "Ret",
+      "gerekce": "Ölçülülük",
+      "anayasa_maddeleri": [
+        "36",
+        "38"
+      ],
+      "erteleme_suresi": ""
+    },
+    {
+      "kanun_no": "5237",
+      "kanun_adi": "Türk Ceza Kanunu",
+      "madde_no": "53",
+      "sonuc": "İptal",
+      "gerekce": "Adil yargılanma",
+      "anayasa_maddeleri": [
+        "1982/10",
+        "1982/13"
+      ],
+      "erteleme_suresi": ""
+    }
+  ],
+  "iptal_var": true
+}

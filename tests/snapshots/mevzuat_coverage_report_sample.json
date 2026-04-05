@@ -1,0 +1,54 @@
+{
+  "generated_at": "2026-04-05T10:30:00",
+  "summary": {
+    "kurum_sayisi": 2,
+    "tam_kurum": 1,
+    "eksik_kurum": 0,
+    "fazla_kurum": 1,
+    "bos_parse_kurum": 0,
+    "hata_kurum": 1,
+    "beklenen_toplam": 4,
+    "parse_edilen_toplam": 5,
+    "ok_toplam": 3,
+    "skip_toplam": 1,
+    "duplicate_toplam": 1,
+    "fail_toplam": 1,
+    "unknown_type_toplam": 1
+  },
+  "institutions": [
+    {
+      "kurum_id": "100",
+      "kurum_adi": "Ornek Kurum A",
+      "expected_count": 2,
+      "parsed_count": 2,
+      "ok": 2,
+      "skip": 0,
+      "duplicate": 0,
+      "fail": 0,
+      "unknown_type": 0,
+      "write_error": 0,
+      "empty_html": 0,
+      "status_total": 2,
+      "delta": 0,
+      "coverage_status": "tam",
+      "has_failures": false
+    },
+    {
+      "kurum_id": "200",
+      "kurum_adi": "Ornek Kurum B",
+      "expected_count": 2,
+      "parsed_count": 3,
+      "ok": 1,
+      "skip": 1,
+      "duplicate": 1,
+      "fail": 1,
+      "unknown_type": 1,
+      "write_error": 0,
+      "empty_html": 0,
+      "status_total": 4,
+      "delta": 1,
+      "coverage_status": "fazla",
+      "has_failures": true
+    }
+  ]
+}

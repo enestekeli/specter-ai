@@ -1,0 +1,25 @@
+{
+  "generated_at": "2026-04-05T10:30:00",
+  "source_file": "C:\\Users\\Windows\\Desktop\\Projeler\\Specter.ai\\config\\detsis_master_kurumlar.json",
+  "kurum_total": 3,
+  "mevzuatli_kurum": 1,
+  "mevzuatsiz_kurum": 1,
+  "hata": 1,
+  "toplam_mevzuat_satiri": 5,
+  "preset_summary": {
+    "bagimsiz_duzenleyici": {
+      "kurum_total": 1,
+      "mevzuatli_kurum": 0,
+      "mevzuatsiz_kurum": 0,
+      "hata": 1,
+      "toplam_mevzuat_satiri": 0
+    },
+    "bakanlik": {
+      "kurum_total": 2,
+      "mevzuatli_kurum": 1,
+      "mevzuatsiz_kurum": 1,
+      "hata": 0,
+      "toplam_mevzuat_satiri": 5
+    }
+  }
+}

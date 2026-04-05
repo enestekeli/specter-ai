@@ -20,11 +20,15 @@ Avukatların içtihat araştırma, dilekçe yazma ve UYAP takip yükünü azaltm
 ```
 Specter.ai/
 ├── config/                    # Referans veri (kurum listeleri, indeksler)
-├── scrapers/                  # Veri toplama scriptleri (Faz 0)
-│   ├── README.md              # Kullanım kılavuzu + arg listesi
-│   ├── mevzuat_downloader.py  # KMS — 201 kurum, PDF+HTML
-│   ├── aym_downloader.py      # AYM — 5.514 norm kararı
-│   ├── kaysis_kurum_scraper.py
+├── sources/                   # Production source adapter'ları
+│   ├── aihm/
+│   ├── aym/
+│   ├── detsis/
+│   ├── kms/
+│   └── mevzuatgov/
+├── scrapers/                  # Legacy / research / temporary script alanı
+│   └── README.md              # Politika + tarihsel notlar
+├── tools/
 │   └── kaysis_mevzuat_filter.py
 ├── etl/                       # ETL pipeline — Faz 1 (planlandı)
 │   └── README.md
@@ -62,11 +66,14 @@ Specter.ai/
 # Bağımlılıkları kur
 pip install -e ".[etl]"
 
-# KMS mevzuat indir (201 kurum, ~26.865 doküman)
-python scrapers/mevzuat_downloader.py --workers 2
+# KMS mevzuat indir
+python sources/kms/mevzuat_downloader.py --workers 2
 
-# AYM norm kararları indir (5.514 karar)
-python scrapers/aym_downloader.py --workers 3
+# AYM norm kararları indir
+python sources/aym/aym_norm_downloader.py --workers 3
+
+# Orchestrator üzerinden tek source çalıştır
+python run_source.py --source aihm --limit 1 --workers 1
 
 # Testleri çalıştır
 pytest tests/ -v
@@ -74,6 +81,12 @@ pytest tests/ -v
 
 > Tüm scriptler **proje kökünden** çalıştırılır.
 > Detaylı argümanlar: `scrapers/README.md`
+
+## Operasyonel Notlar
+
+- `scrapers/` artık production source dizini değildir; legacy, araştırma ve geçici scriptler için ayrılmıştır.
+- KMS tarafında `config/kurumlar_mevzuatli.json` yoksa source önce `config/detsis_master_kurumlar.json` ve `config/detsis_mevzuat_durumu.json` üzerinden fallback liste üretmeyi dener.
+- Monitoring ilk çalıştırmada coverage drop alert üretmez; önce baseline state yazılır, sonraki run'lar kıyaslanır.
 
 ---
 

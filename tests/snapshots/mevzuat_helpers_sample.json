@@ -1,0 +1,28 @@
+{
+  "slugify": "saglik_bakanligi_test_sube",
+  "detect_kategori": {
+    "Kurum Yönetmelikleri12": "yonetmelik",
+    "Genelgeler1": "genelge",
+    "Bilinmeyen Baslik": "diger"
+  },
+  "parse_rg_info": {
+    "with_value": [
+      "2024-05-08",
+      "32540"
+    ],
+    "without_value": [
+      null,
+      null
+    ]
+  },
+  "parse_mevzuat_no": {
+    "with_value": "4/12578",
+    "without_value": null
+  },
+  "is_manifest_fresh": {
+    "fresh": true,
+    "expired": false,
+    "ttl_zero": false,
+    "invalid": false
+  }
+}

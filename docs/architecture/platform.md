@@ -24,9 +24,9 @@ Temel ilke:
 
 ### Olgun scraper'lar
 
-- `scrapers/aihm_downloader.py`
-- `scrapers/aym_downloader.py`
-- `scrapers/aym_siyasi_parti_downloader.py`
+- `sources/aihm/aihm_downloader.py`
+- `sources/aym/aym_norm_downloader.py`
+- `sources/aym/aym_siyasi_parti_downloader.py`
 
 Bu dosyalarda artık şu operasyonel yapı oturmuş durumda:
 - thread-local session
@@ -40,16 +40,16 @@ Bu dosyalarda artık şu operasyonel yapı oturmuş durumda:
 
 ### Yarı framework olmuş parçalar
 
-- `scrapers/kaysis_common.py`
+- `sources/aym/aym_common.py`
 - `scrapers/kaysis_kurum_scraper.py`
-- `scrapers/kaysis_mevzuat_filter.py`
+- `tools/kaysis_mevzuat_filter.py`
 
 Burada ortaklaştırma başlamış ama kaynak-özel sınırı aşılmamış.
 
 ### Mimari referans adayları
 
-- `scrapers/mevzuat_downloader.py`
-- `scrapers/mevzuatgov.py`
+- `sources/kms/mevzuat_downloader.py`
+- `sources/mevzuatgov/mevzuatgov.py`
 
 Bu iki dosyada lifecycle seviyesi daha yüksek:
 - manifest
@@ -113,11 +113,11 @@ Gerekçe:
 ### 1. Hiçbir çalışan scraper çöpe atılmayacak
 
 Korunacak referans scraper'lar:
-- `scrapers/aihm_downloader.py`
-- `scrapers/aym_downloader.py`
-- `scrapers/aym_siyasi_parti_downloader.py`
-- `scrapers/mevzuat_downloader.py`
-- `scrapers/mevzuatgov.py`
+- `sources/aihm/aihm_downloader.py`
+- `sources/aym/aym_norm_downloader.py`
+- `sources/aym/aym_siyasi_parti_downloader.py`
+- `sources/kms/mevzuat_downloader.py`
+- `sources/mevzuatgov/mevzuatgov.py`
 
 ### 2. Yeni scraper yazımı yavaşlatılacak
 
@@ -319,7 +319,7 @@ Her scraper core'a bağlandığında:
 
 ## Kaynak Bazlı Yön
 
-### `scrapers/aihm_downloader.py`
+### `sources/aihm/aihm_downloader.py`
 
 Rol:
 - API kaynaklı scraper
@@ -343,7 +343,7 @@ Yerinde kalacaklar:
 - field mapping
 - AİHM source-specific metadata
 
-### `scrapers/aym_downloader.py`
+### `sources/aym/aym_norm_downloader.py`
 
 Rol:
 - HTML + detail parse + zengin metadata adapter
@@ -365,7 +365,7 @@ Core'a taşınacaklar:
 - coverage
 - logging
 
-### `scrapers/aym_siyasi_parti_downloader.py`
+### `sources/aym/aym_siyasi_parti_downloader.py`
 
 Rol:
 - AYM familyasının ikinci adapter'ı
@@ -386,7 +386,7 @@ Buraya aday parçalar:
 - date helpers
 - PDF link extraction fallback mantıkları
 
-### `scrapers/kaysis_common.py`
+### `sources/aym/aym_common.py`
 
 Karar:
 - isim olarak bırakılmayacak
@@ -405,7 +405,7 @@ Rol:
 Karar:
 - indirme pipeline'ından kavramsal olarak ayrılacak
 
-### `scrapers/kaysis_mevzuat_filter.py`
+### `tools/kaysis_mevzuat_filter.py`
 
 Rol:
 - audit / filter tool
@@ -416,7 +416,7 @@ Karar:
 
 **Taşıma kriteri:** `specter/core/` extraction tamamlandıktan sonra, Faz 4 içinde. Öncesinde mevcut konumda kalır.
 
-### `scrapers/mevzuat_downloader.py`
+### `sources/kms/mevzuat_downloader.py`
 
 Rol:
 - lifecycle referansı ve **birinci pilot migration hedefi**
@@ -438,7 +438,7 @@ Neden birinci pilot:
 - coverage report
 - validation
 
-### `scrapers/mevzuatgov.py`
+### `sources/mevzuatgov/mevzuatgov.py`
 
 Rol:
 - async / type-based büyük kaynak referansı
@@ -545,6 +545,7 @@ python run_source.py --source kms
 python run_source.py --source aihm
 python run_source.py --source aym_norm
 python run_source.py --source aym_siyasi_parti
+python run_source.py --source detsis
 python run_source.py --source mevzuatgov
 python run_all.py
 ```
@@ -553,6 +554,15 @@ Monitoring:
 - `run_all.py --notify` ile run sonucu bildirimi
 - `errors.jsonl` eşik aşılırsa alert
 - coverage düşüşü tespiti
+
+Operasyonel not:
+- ilk monitoring run'ında coverage drop alert üretilmez; o run baseline state'i yazar
+- başlangıç eşikleri: `error_rate_threshold=0.05`, `coverage_drop_threshold=0.05`
+
+`scrapers/` klasör politikası:
+- production source dizini değildir
+- sadece legacy, research ve temporary scriptler için ayrılır
+- production entrypoint'ler `sources/` altında tutulur
 
 ---
 
@@ -632,6 +642,6 @@ Net strateji:
 - çalışan scraper'ları referans adapter olarak koru
 - extraction refactor ile ortak Specter core'u oluştur
 
-**İlk pilot refactor adayı: `scrapers/mevzuat_downloader.py`** (KMS)
-**İkinci aşama: `scrapers/aihm_downloader.py`**
-**Üçüncü aşama: `scrapers/aym_downloader.py`**
+**İlk pilot refactor adayı: `sources/kms/mevzuat_downloader.py`** (KMS)
+**İkinci aşama: `sources/aihm/aihm_downloader.py`**
+**Üçüncü aşama: `sources/aym/aym_norm_downloader.py`**

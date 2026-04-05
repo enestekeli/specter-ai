@@ -1,0 +1,94 @@
+{
+  "draw": 3,
+  "start": 200,
+  "length": 100,
+  "search": {
+    "value": "",
+    "regex": false
+  },
+  "order": [
+    {
+      "column": 0,
+      "dir": "asc"
+    }
+  ],
+  "columns": [
+    {
+      "data": "mevzuatNo",
+      "name": "",
+      "searchable": true,
+      "orderable": true,
+      "search": {
+        "value": "",
+        "regex": false
+      }
+    },
+    {
+      "data": "mevAdi",
+      "name": "",
+      "searchable": true,
+      "orderable": true,
+      "search": {
+        "value": "",
+        "regex": false
+      }
+    },
+    {
+      "data": "mevzuatTur",
+      "name": "",
+      "searchable": true,
+      "orderable": true,
+      "search": {
+        "value": "",
+        "regex": false
+      }
+    },
+    {
+      "data": "mevzuatTertip",
+      "name": "",
+      "searchable": true,
+      "orderable": true,
+      "search": {
+        "value": "",
+        "regex": false
+      }
+    },
+    {
+      "data": "resmiGazeteTarihi",
+      "name": "",
+      "searchable": true,
+      "orderable": true,
+      "search": {
+        "value": "",
+        "regex": false
+      }
+    },
+    {
+      "data": "resmiGazeteSayisi",
+      "name": "",
+      "searchable": true,
+      "orderable": true,
+      "search": {
+        "value": "",
+        "regex": false
+      }
+    },
+    {
+      "data": "kabulTarih",
+      "name": "",
+      "searchable": true,
+      "orderable": true,
+      "search": {
+        "value": "",
+        "regex": false
+      }
+    }
+  ],
+  "parameters": {
+    "AranacakIfade": "",
+    "AranacakYer": "Baslik",
+    "TamCumle": false,
+    "MevzuatTur": 0,
+    "GenelArama": true
+  }
+}
