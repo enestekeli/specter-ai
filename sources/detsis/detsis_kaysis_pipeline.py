@@ -40,6 +40,7 @@ from specter.core import (
     atomic_write_json as core_atomic_write_json,
     build_manifest_index,
     build_session as core_build_session,
+    detect_download_extension,
     ensure_jsonl_artifact,
     get_thread_session as core_get_thread_session,
     request_with_retry as core_request_with_retry,
@@ -801,21 +802,8 @@ def parse_kurum_documents(kurum_id: str, item: dict) -> list[dict]:
     return documents
 
 
-def detect_extension(content: bytes, content_type: str) -> str:
-    ctype = (content_type or "").lower()
-    if content.startswith(b"%PDF"):
-        return ".pdf"
-    if "html" in ctype or content[:200].lstrip().startswith(b"<!DOCTYPE html") or b"<html" in content[:500].lower():
-        return ".html"
-    if "wordprocessingml" in ctype:
-        return ".docx"
-    if "msword" in ctype:
-        return ".doc"
-    if content.startswith(b"PK\x03\x04"):
-        return ".docx"
-    if content.startswith(b"\xd0\xcf\x11\xe0"):
-        return ".doc"
-    return ".bin"
+def detect_extension(content: bytes, content_type: str, url: str = "") -> str:
+    return detect_download_extension(content, content_type, url)
 
 
 def download_document(doc: dict, base_dir: Path) -> dict:
@@ -847,7 +835,7 @@ def download_document(doc: dict, base_dir: Path) -> dict:
     )
     response.raise_for_status()
     content = response.content
-    ext = detect_extension(content, response.headers.get("Content-Type", ""))
+    ext = detect_extension(content, response.headers.get("Content-Type", ""), doc["goster_url"])
     file_path = kurum_dir / f"{doc['document_type'].lower()}_{doc['doc_id']}{ext}"
 
     atomic_write_bytes(file_path, content)
@@ -978,7 +966,7 @@ def parse_args() -> argparse.Namespace:
     all_parser.add_argument("--limit-docs", type=int, default=0)
     all_parser.add_argument("--no-clean", action="store_true")
 
-    return parser.parse_args()
+    return parser.parse_known_args()[0]
 
 
 def resolve_presets(arg: str | None) -> list[str]:

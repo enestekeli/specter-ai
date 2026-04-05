@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+from __future__ import annotations
 """
 AYM Siyasi Parti Kararlari indirici.
 
@@ -38,6 +39,7 @@ from specter.core import (
     HashRegistry as CoreHashRegistry,
     atomic_write_json,
     build_manifest_index,
+    detect_download_extension,
     ensure_jsonl_artifact,
     setup_logger,
     write_json_artifact,
@@ -301,20 +303,22 @@ def download_pdf(
                 timeout=60,
                 stream=True,
             )
-            if r.status_code == 200 and "pdf" in r.headers.get("Content-Type", "").lower():
+            ext = detect_download_extension(b"", r.headers.get("Content-Type", ""), url)
+            if r.status_code == 200 and ext in {".pdf", ".doc", ".docx", ".json"}:
+                final_path = out_path.with_suffix(ext)
                 etag = r.headers.get("ETag", "")
                 last_modified = r.headers.get("Last-Modified", "")
-                with open(out_path, "wb") as f:
+                with open(final_path, "wb") as f:
                     for chunk in r.iter_content(65536):
                         f.write(chunk)
                 orig = hash_registry.check_and_register(
-                    out_path,
+                    final_path,
                     karar_id,
                     etag=etag,
                     last_modified=last_modified,
                 )
                 if orig:
-                    out_path.unlink()
+                    final_path.unlink()
                     return f"duplicate:{orig}"
                 return "ok"
             last_error = f"status={r.status_code}"
@@ -333,6 +337,11 @@ def register_existing_pdf(pdf_path: Path, karar_id: str, hash_registry: HashRegi
     if orig:
         return f"duplicate:{orig}"
     return "exists"
+
+
+def find_existing_document(base_stem: str) -> Path | None:
+    candidates = sorted(path for path in OUT_DIR.glob(f"{base_stem}.*") if path.is_file())
+    return candidates[0] if candidates else None
 
 
 def check_remote_pdf_change(
@@ -371,7 +380,8 @@ def check_remote_pdf_change(
                 return "not_modified"
             if r.status_code == 404:
                 continue
-            if r.status_code == 200 and "pdf" in r.headers.get("Content-Type", "").lower():
+            ext = detect_download_extension(b"", r.headers.get("Content-Type", ""), url)
+            if r.status_code == 200 and ext in {".pdf", ".doc", ".docx", ".json"}:
                 etag = r.headers.get("ETag", "")
                 last_modified = r.headers.get("Last-Modified", "")
                 hash_registry.update_remote_meta(
@@ -405,7 +415,7 @@ def isle_karar(session: requests.Session | None, karar: dict, checkpoint: Checkp
         return "skip"
 
     meta_path = OUT_DIR / f"meta_{year}_{no}_{kind}.json"
-    pdf_path = OUT_DIR / f"{year}-{no}-{kind}.pdf"
+    pdf_path = find_existing_document(f"{year}-{no}-{kind}") or (OUT_DIR / f"{year}-{no}-{kind}.pdf")
 
     try:
         if not meta_path.exists():
@@ -422,6 +432,7 @@ def isle_karar(session: requests.Session | None, karar: dict, checkpoint: Checkp
         pdf_status = "exists"
         if not pdf_path.exists():
             pdf_status = download_pdf(session, year, no, pdf_path, hash_registry, karar_id, extra_urls=pdf_candidates)
+            pdf_path = find_existing_document(f"{year}-{no}-{kind}") or pdf_path
         elif karar_id not in hash_registry.id_index:
             pdf_status = register_existing_pdf(pdf_path, karar_id, hash_registry)
         else:
@@ -430,16 +441,21 @@ def isle_karar(session: requests.Session | None, karar: dict, checkpoint: Checkp
                 log.info(f"PDF değişikliği tespit edildi, yeniden indiriliyor: {karar_id}")
                 pdf_path.unlink()
                 pdf_status = download_pdf(session, year, no, pdf_path, hash_registry, karar_id, extra_urls=pdf_candidates)
+                pdf_path = find_existing_document(f"{year}-{no}-{kind}") or pdf_path
             elif remote_status == "not_found":
                 pdf_status = "not_found"
 
         had_pdf = pdf_status in ("ok", "exists")
         if pdf_status.startswith("duplicate:"):
             meta["duplicate_of"] = pdf_status.split(":", 1)[1]
+            meta["saved_extension"] = pdf_path.suffix.lower() if pdf_path.exists() else ""
             atomic_write_json(meta_path, meta)
             checkpoint.mark_karar(karar_id, False)
             return "duplicate"
 
+        if pdf_path.exists():
+            meta["saved_extension"] = pdf_path.suffix.lower()
+            atomic_write_json(meta_path, meta)
         checkpoint.mark_karar(karar_id, had_pdf)
         log.info(f"OK {karar_id}")
         return "ok"
@@ -621,7 +637,7 @@ def main():
     parser.add_argument("--workers", type=int, default=MAX_WORKERS)
     parser.add_argument("--limit", type=int, default=0, help="Test: sadece N karar")
     parser.add_argument("--reset", action="store_true", help="Checkpoint sifirla")
-    args = parser.parse_args()
+    args = parser.parse_known_args()[0]
 
     OUT_DIR.mkdir(parents=True, exist_ok=True)
 

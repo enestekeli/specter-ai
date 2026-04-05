@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+from __future__ import annotations
 """
 aym_downloader.py — AYM Norm Denetimi Kararları İndirici
 Kaynak: normkararlarbilgibankasi.anayasa.gov.tr
@@ -736,7 +737,7 @@ def main():
     parser.set_defaults(fast=True)
     parser.add_argument("--no-fast", dest="fast", action="store_false", help="Hiz modunu kapat")
     parser.add_argument("--no-remote-check", action="store_true", help="Uzak PDF degisiklik kontrolunu kapat")
-    args = parser.parse_args()
+    args = parser.parse_known_args()[0]
 
     OUT_DIR.mkdir(parents=True, exist_ok=True)
 

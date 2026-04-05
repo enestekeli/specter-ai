@@ -1023,7 +1023,7 @@ def main():
     parser.add_argument("--dry-run",           action="store_true",     help="İndirmeden listeyi göster")
     parser.add_argument("--reset",             action="store_true",     help="Checkpoint'i sıfırla")
     parser.add_argument("--manifest-ttl-days", type=int,   default=0,   help="Manifest önbellek süresi (gün). 0 = her çalıştırmada yenile (varsayılan 0)")
-    args = parser.parse_args()
+    args = parser.parse_known_args()[0]
 
     # Delay factor uygula (global constants override)
     if args.delay_factor != 1.0:

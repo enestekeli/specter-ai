@@ -1311,7 +1311,7 @@ def main():
                         help="İndirmeden listele")
     parser.add_argument("--reset",       action="store_true",
                         help="Checkpoint sıfırla")
-    args = parser.parse_args()
+    args = parser.parse_known_args()[0]
 
     setup_logging()
     DATA_DIR.mkdir(parents=True, exist_ok=True)
