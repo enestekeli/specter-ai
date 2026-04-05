@@ -44,6 +44,7 @@ from specter.core import (
     HashRegistry as CoreHashRegistry,
     atomic_write_json,
     build_manifest_index,
+    detect_download_extension,
     ensure_jsonl_artifact,
     setup_logger,
     write_json_artifact,
@@ -97,233 +98,6 @@ log = setup_logger(
     backup_count=LOG_BACKUP_COUNT,
 )
 
-# ── Hash Registry ────────────────────────────────────────────────────────────
-class HashRegistry:
-    """PDF içerik hash'lerini takip eder.
-
-    İki amaç:
-      1. Duplicate tespiti  : farklı karar_id, aynı PDF
-      2. Değişiklik tespiti : aynı karar_id, farklı içerik (sunucu güncellemesi)
-
-    Format geçmişi:
-      v1 — düz dict {md5_hex: meta}                   (eski, otomatik migrate)
-      v2 — {"by_hash": ..., "by_karar_id": ...}        (MD5, otomatik migrate)
-      v3 — {"version": 3, "algo": "sha256", ...}       (SHA-256, güncel)
-
-    v1/v2 → v3 lazy migration: has_changed() çağrısında MD5 hash (32 char)
-    tespit edilince mevcut PDF SHA-256 ile yeniden hashlenir, registry
-    güncellenir, dosya tekrar indirilmez.
-    """
-
-    def __init__(self, path: Path):
-        self.path = path
-        self.lock = threading.Lock()
-        self.data: dict = {}      # hash     → meta
-        self.id_index: dict = {}  # karar_id → hash
-        self._dirty_ops = 0
-        self._load()
-
-    def _load(self):
-        if not self.path.exists():
-            return
-        try:
-            raw = json.loads(self.path.read_text("utf-8"))
-            if raw.get("version") in (3, 4):
-                # v3 format (SHA-256) — direkt yükle
-                self.data     = raw.get("by_hash", {})
-                self.id_index = raw.get("by_karar_id", {})
-            elif "by_hash" in raw:
-                # v2 format (MD5) — içerik yükle, lazy migration has_changed()'da
-                self.data     = raw.get("by_hash", {})
-                self.id_index = raw.get("by_karar_id", {})
-            else:
-                # v1 format (düz dict MD5) — migrate
-                self.data     = raw
-                self.id_index = {v["karar_id"]: k for k, v in raw.items() if "karar_id" in v}
-        except Exception:
-            pass
-
-    def _save(self):
-        """Atomik yazım: .tmp dosyasına yaz, sonra replace — crash-safe."""
-        tmp = Path(str(self.path) + ".tmp")
-        tmp.write_text(
-            json.dumps(
-                {"version": 4, "algo": "sha256", "by_hash": self.data, "by_karar_id": self.id_index},
-                ensure_ascii=False
-            ),
-            "utf-8"
-        )
-        tmp.replace(self.path)
-        self._dirty_ops = 0
-
-    def flush(self):
-        with self.lock:
-            if self._dirty_ops:
-                self._save()
-
-    @staticmethod
-    def compute(file_path: Path) -> str:
-        """SHA-256 hex digest hesapla (64 karakter)."""
-        h = hashlib.sha256()
-        with open(file_path, "rb") as f:
-            for chunk in iter(lambda: f.read(65536), b""):
-                h.update(chunk)
-        return h.hexdigest()
-
-    def has_changed(self, file_path: Path, karar_id: str) -> bool:
-        """Diskteki PDF daha önce kaydettiğimizden farklı mı?
-        True  → içerik değişmiş veya kayıt yok → yeniden indir
-        False → aynı içerik → skip
-
-        v2→v3 lazy migration:
-        Kayıtlı hash MD5 (32 char) ise mevcut PDF'i SHA-256 ile
-        yeniden hashle, registry'i güncelle, False döndür (re-download yok).
-        """
-        if karar_id not in self.id_index:
-            return True
-        known_hash = self.id_index[karar_id]
-
-        # v2→v3 lazy migration: MD5=32 hex, SHA-256=64 hex
-        if len(known_hash) == 32:
-            new_hash = self.compute(file_path)
-            with self.lock:
-                old_meta = self.data.pop(known_hash, {"karar_id": karar_id, "path": str(file_path)})
-                self.data[new_hash]      = old_meta
-                self.id_index[karar_id]  = new_hash
-                self._dirty_ops += 1
-                if self._dirty_ops >= HASH_SAVE_EVERY:
-                    self._save()
-            return False  # dosya değişmedi, yalnızca hash algoritması güncellendi
-
-        return self.compute(file_path) != self.id_index[karar_id]
-
-    def get_remote_meta(self, karar_id: str) -> dict:
-        digest = self.id_index.get(karar_id)
-        if not digest:
-            return {}
-        return self.data.get(digest, {})
-
-    def update_remote_meta(self, karar_id: str, *, etag: str = "", last_modified: str = ""):
-        if not etag and not last_modified:
-            return
-        with self.lock:
-            digest = self.id_index.get(karar_id)
-            if not digest or digest not in self.data:
-                return
-            meta = self.data[digest]
-            changed = False
-            if etag and meta.get("etag") != etag:
-                meta["etag"] = etag
-                changed = True
-            if last_modified and meta.get("last_modified") != last_modified:
-                meta["last_modified"] = last_modified
-                changed = True
-            if changed:
-                self._dirty_ops += 1
-                if self._dirty_ops >= HASH_SAVE_EVERY:
-                    self._save()
-
-    def check_and_register(
-        self,
-        file_path: Path,
-        karar_id: str,
-        *,
-        etag: str = "",
-        last_modified: str = "",
-    ) -> str | None:
-        """Dosyayı hashle (SHA-256).
-        Farklı bir karar_id'nin kopyasıysa o kararın id'sini döndür (duplicate).
-        Yoksa kaydet ve None döndür.
-        """
-        digest = self.compute(file_path)
-        with self.lock:
-            if digest in self.data and self.data[digest]["karar_id"] != karar_id:
-                return self.data[digest]["karar_id"]  # duplicate
-            existing = self.data.get(digest, {})
-            self.data[digest] = {
-                "karar_id": karar_id,
-                "path": str(file_path),
-                "etag": etag or existing.get("etag", ""),
-                "last_modified": last_modified or existing.get("last_modified", ""),
-            }
-            self.id_index[karar_id] = digest
-            self._dirty_ops += 1
-            if self._dirty_ops >= HASH_SAVE_EVERY:
-                self._save()
-            return None
-
-
-# ── Checkpoint ────────────────────────────────────────────────────────────────
-class Checkpoint:
-    def __init__(self, path: Path):
-        self.path = path
-        self.lock = threading.Lock()
-        self.data = self._load()
-        self.karar_set = set(self.data["tamamlanan_kararlar"])
-        self.page_set = set(self.data["tamamlanan_sayfalar"])
-        self._dirty_ops = 0
-
-    def _load(self):
-        if self.path.exists():
-            try:
-                return json.loads(self.path.read_text("utf-8"))
-            except Exception:
-                pass
-        return {
-            "tamamlanan_kararlar": [],
-            "tamamlanan_sayfalar": [],
-            "toplam_karar": 0,
-            "toplam_pdf": 0,
-        }
-
-    def _save(self):
-        self.data["tamamlanan_kararlar"] = sorted(self.karar_set)
-        self.data["tamamlanan_sayfalar"] = sorted(self.page_set)
-        self.path.write_text(json.dumps(self.data, ensure_ascii=False, indent=2), "utf-8")
-        self._dirty_ops = 0
-
-    def flush(self):
-        with self.lock:
-            if self._dirty_ops:
-                self._save()
-
-    def is_karar_done(self, karar_id: str) -> bool:
-        return karar_id in self.karar_set
-
-    def is_page_done(self, page: int) -> bool:
-        return page in self.page_set
-
-    def mark_karar(self, karar_id: str, had_pdf: bool):
-        with self.lock:
-            if karar_id not in self.karar_set:
-                self.karar_set.add(karar_id)
-                self.data["toplam_karar"] += 1
-                if had_pdf:
-                    self.data["toplam_pdf"] += 1
-                self._dirty_ops += 1
-                if self._dirty_ops >= CHECKPOINT_SAVE_EVERY:
-                    self._save()
-
-    def mark_page(self, page: int):
-        with self.lock:
-            if page not in self.page_set:
-                self.page_set.add(page)
-                self._dirty_ops += 1
-                if self._dirty_ops >= CHECKPOINT_SAVE_EVERY:
-                    self._save()
-
-    def reset(self):
-        with self.lock:
-            self.data = {
-                "tamamlanan_kararlar": [],
-                "tamamlanan_sayfalar": [],
-                "toplam_karar": 0,
-                "toplam_pdf": 0,
-            }
-            self.karar_set = set()
-            self.page_set = set()
-            self._save()
-
 # ── HTTP Session ──────────────────────────────────────────────────────────────
 def make_session() -> requests.Session:
     return build_aym_session(base_url=BASE_URL)
@@ -345,53 +119,6 @@ def extract_pdf_url_from_detail(html: str) -> str:
         if href.startswith("http"):
             return href
     return common_extract_pdf_url_from_detail(html, base_url=BASE_URL)
-
-def _compute_backoff(attempt: int, retry_after: str | None = None) -> float:
-    if retry_after:
-        try:
-            return max(float(retry_after), 0.0)
-        except ValueError:
-            pass
-    base = RETRY_DELAY * (2 ** (attempt - 1))
-    jitter = random.uniform(0, base * JITTER_RATIO)
-    return base + jitter
-
-def request_with_retry(
-    session: requests.Session,
-    method: str,
-    url: str,
-    *,
-    acceptable_statuses: set[int] | None = None,
-    **kwargs,
-) -> requests.Response:
-    acceptable_statuses = acceptable_statuses or {200}
-    for attempt in range(1, MAX_RETRIES + 1):
-        try:
-            timeout = kwargs.pop("timeout", 30)
-            r = session.request(method=method, url=url, timeout=timeout, **kwargs)
-            if r.status_code in acceptable_statuses:
-                return r
-            if r.status_code == 429 or 500 <= r.status_code < 600:
-                if attempt == MAX_RETRIES:
-                    return r
-                delay = _compute_backoff(attempt, r.headers.get("Retry-After"))
-                log.warning(
-                    f"Retry {attempt}/{MAX_RETRIES - 1} | HTTP {r.status_code} | "
-                    f"{url} | {delay:.1f}s bekleniyor"
-                )
-                time.sleep(delay)
-                continue
-            r.raise_for_status()
-            return r
-        except Exception as e:
-            if attempt == MAX_RETRIES:
-                raise
-            delay = _compute_backoff(attempt)
-            log.warning(
-                f"Retry {attempt}/{MAX_RETRIES - 1} | İstek hatası | "
-                f"{url} | {e} | {delay:.1f}s sonra tekrar"
-            )
-            time.sleep(delay)
 
 def get_with_retry(session: requests.Session, url: str, **kwargs) -> requests.Response:
     return request_with_retry(session, "GET", url, acceptable_statuses={200}, **kwargs)
@@ -677,25 +404,27 @@ def download_pdf(
                 timeout=60,
                 stream=True,
             )
-            if r.status_code == 200 and "pdf" in r.headers.get("Content-Type", "").lower():
+            ext = detect_download_extension(b"", r.headers.get("Content-Type", ""), url)
+            if r.status_code == 200 and ext in {".pdf", ".doc", ".docx", ".json"}:
+                final_path = out_path.with_suffix(ext)
                 etag = r.headers.get("ETag", "")
                 last_modified = r.headers.get("Last-Modified", "")
-                with open(out_path, "wb") as f:
+                with open(final_path, "wb") as f:
                     for chunk in r.iter_content(65536):
                         f.write(chunk)
                 karar_id = f"{year}_{no}"
                 orig = hash_registry.check_and_register(
-                    out_path,
+                    final_path,
                     karar_id,
                     etag=etag,
                     last_modified=last_modified,
                 )
                 if orig:
                     log.debug(f"Duplicate PDF: {karar_id} -> orijinal: {orig}")
-                    out_path.unlink()
+                    final_path.unlink()
                     return f"duplicate:{orig}"
-                size_kb = out_path.stat().st_size // 1024
-                log.debug(f"PDF indirildi: {year}-{no}-nrm.pdf ({size_kb} KB) url={url}")
+                size_kb = final_path.stat().st_size // 1024
+                log.debug(f"Belge indirildi: {final_path.name} ({size_kb} KB) url={url}")
                 return "ok"
             last_error = f"status={r.status_code}"
         except Exception as e:
@@ -713,6 +442,11 @@ def register_existing_pdf(pdf_path: Path, karar_id: str, hash_registry: "HashReg
     if orig:
         return f"duplicate:{orig}"
     return "exists"
+
+
+def find_existing_document(base_stem: str) -> Path | None:
+    candidates = sorted(path for path in OUT_DIR.glob(f"{base_stem}.*") if path.is_file())
+    return candidates[0] if candidates else None
 
 def check_remote_pdf_change(
     session: requests.Session,
@@ -751,7 +485,8 @@ def check_remote_pdf_change(
                 return "not_modified"
             if r.status_code == 404:
                 continue
-            if r.status_code == 200 and "pdf" in r.headers.get("Content-Type", "").lower():
+            ext = detect_download_extension(b"", r.headers.get("Content-Type", ""), url)
+            if r.status_code == 200 and ext in {".pdf", ".doc", ".docx", ".json"}:
                 etag = r.headers.get("ETag", "")
                 last_modified = r.headers.get("Last-Modified", "")
                 hash_registry.update_remote_meta(
@@ -791,7 +526,7 @@ def isle_karar(
         return "skip"
 
     meta_path = OUT_DIR / f"meta_{year}_{no}.json"
-    pdf_path  = OUT_DIR / f"{year}-{no}-nrm.pdf"
+    pdf_path  = find_existing_document(f"{year}-{no}-nrm") or (OUT_DIR / f"{year}-{no}-nrm.pdf")
 
     try:
         # Detay sayfası → meta
@@ -815,6 +550,7 @@ def isle_karar(
             pdf_status = download_pdf(
                 session, year, no, pdf_path, hash_registry, extra_urls=pdf_candidates
             )
+            pdf_path = find_existing_document(f"{year}-{no}-nrm") or pdf_path
         elif karar_id not in hash_registry.id_index:
             pdf_status = register_existing_pdf(pdf_path, karar_id, hash_registry)
         elif remote_check:
@@ -827,6 +563,7 @@ def isle_karar(
                 pdf_status = download_pdf(
                     session, year, no, pdf_path, hash_registry, extra_urls=pdf_candidates
                 )
+                pdf_path = find_existing_document(f"{year}-{no}-nrm") or pdf_path
             elif remote_status == "not_found":
                 pdf_status = "not_found"
             else:
@@ -839,11 +576,15 @@ def isle_karar(
         if pdf_status.startswith("duplicate:"):
             orig_id = pdf_status.split(":", 1)[1]
             meta["duplicate_of"] = orig_id
+            meta["saved_extension"] = pdf_path.suffix.lower() if pdf_path.exists() else ""
             atomic_write_json(meta_path, meta)
             checkpoint.mark_karar(karar_id, False)
             log.info(f"~ {year}/{no} DUPLICATE → {orig_id}")
             return "duplicate"
 
+        if pdf_path.exists():
+            meta["saved_extension"] = pdf_path.suffix.lower()
+            atomic_write_json(meta_path, meta)
         checkpoint.mark_karar(karar_id, had_pdf)
         iptal = "🔴 İPTAL" if meta.get("iptal_var") else ""
         log.info(f"✓ {year}/{no} {iptal}")

@@ -95,4 +95,6 @@ def test_validate_coverage_writes_expected_missing_report(tmp_path: Path, monkey
 
 
 def test_compute_backoff_prefers_retry_after():
-    assert aihm_mod._compute_backoff(3, retry_after="7.5") == 7.5
+    # _compute_backoff aihm'den core'a taşındı; core'un davranışını doğrula
+    from specter.core.http import _parse_retry_after
+    assert _parse_retry_after("7.5") == 7.5

@@ -42,6 +42,7 @@ from specter.core import (
     atomic_write_json,
     build_manifest_index,
     build_session as core_build_session,
+    detect_download_extension,
     ensure_jsonl_artifact,
     get_thread_session as core_get_thread_session,
     request_with_retry as core_request_with_retry,
@@ -96,175 +97,6 @@ log = setup_logger(
 )
 
 
-class HashRegistry:
-    def __init__(self, path: Path):
-        self.path = path
-        self.lock = threading.Lock()
-        self.data: dict = {}
-        self.id_index: dict = {}
-        self._dirty_ops = 0
-        self._load()
-
-    def _load(self):
-        if not self.path.exists():
-            return
-        try:
-            raw = json.loads(self.path.read_text("utf-8"))
-            if raw.get("version") in (3, 4):
-                self.data = raw.get("by_hash", {})
-                self.id_index = raw.get("by_karar_id", {})
-            elif "by_hash" in raw:
-                self.data = raw.get("by_hash", {})
-                self.id_index = raw.get("by_karar_id", {})
-            else:
-                self.data = raw
-                self.id_index = {v["karar_id"]: k for k, v in raw.items() if "karar_id" in v}
-        except Exception:
-            pass
-
-    def _save(self):
-        tmp = Path(str(self.path) + ".tmp")
-        tmp.write_text(
-            json.dumps(
-                {"version": 4, "algo": "sha256", "by_hash": self.data, "by_karar_id": self.id_index},
-                ensure_ascii=False,
-            ),
-            "utf-8",
-        )
-        tmp.replace(self.path)
-        self._dirty_ops = 0
-
-    def flush(self):
-        with self.lock:
-            if self._dirty_ops:
-                self._save()
-
-    @staticmethod
-    def compute(file_path: Path) -> str:
-        h = hashlib.sha256()
-        with open(file_path, "rb") as f:
-            for chunk in iter(lambda: f.read(65536), b""):
-                h.update(chunk)
-        return h.hexdigest()
-
-    def has_changed(self, file_path: Path, karar_id: str) -> bool:
-        if karar_id not in self.id_index:
-            return True
-        return self.compute(file_path) != self.id_index[karar_id]
-
-    def get_remote_meta(self, karar_id: str) -> dict:
-        digest = self.id_index.get(karar_id)
-        if not digest:
-            return {}
-        return self.data.get(digest, {})
-
-    def update_remote_meta(self, karar_id: str, *, etag: str = "", last_modified: str = ""):
-        if not etag and not last_modified:
-            return
-        with self.lock:
-            digest = self.id_index.get(karar_id)
-            if not digest or digest not in self.data:
-                return
-            meta = self.data[digest]
-            changed = False
-            if etag and meta.get("etag") != etag:
-                meta["etag"] = etag
-                changed = True
-            if last_modified and meta.get("last_modified") != last_modified:
-                meta["last_modified"] = last_modified
-                changed = True
-            if changed:
-                self._dirty_ops += 1
-                if self._dirty_ops >= HASH_SAVE_EVERY:
-                    self._save()
-
-    def check_and_register(self, file_path: Path, karar_id: str, *, etag: str = "", last_modified: str = "") -> str | None:
-        digest = self.compute(file_path)
-        with self.lock:
-            if digest in self.data and self.data[digest]["karar_id"] != karar_id:
-                return self.data[digest]["karar_id"]
-            existing = self.data.get(digest, {})
-            self.data[digest] = {
-                "karar_id": karar_id,
-                "path": str(file_path),
-                "etag": etag or existing.get("etag", ""),
-                "last_modified": last_modified or existing.get("last_modified", ""),
-            }
-            self.id_index[karar_id] = digest
-            self._dirty_ops += 1
-            if self._dirty_ops >= HASH_SAVE_EVERY:
-                self._save()
-            return None
-
-
-class Checkpoint:
-    def __init__(self, path: Path):
-        self.path = path
-        self.lock = threading.Lock()
-        self.data = self._load()
-        self.karar_set = set(self.data["tamamlanan_kararlar"])
-        self.page_set = set(self.data["tamamlanan_sayfalar"])
-        self._dirty_ops = 0
-
-    def _load(self):
-        if self.path.exists():
-            try:
-                return json.loads(self.path.read_text("utf-8"))
-            except Exception:
-                pass
-        return {
-            "tamamlanan_kararlar": [],
-            "tamamlanan_sayfalar": [],
-            "toplam_karar": 0,
-            "toplam_pdf": 0,
-        }
-
-    def _save(self):
-        self.data["tamamlanan_kararlar"] = sorted(self.karar_set)
-        self.data["tamamlanan_sayfalar"] = sorted(self.page_set)
-        self.path.write_text(json.dumps(self.data, ensure_ascii=False, indent=2), "utf-8")
-        self._dirty_ops = 0
-
-    def flush(self):
-        with self.lock:
-            if self._dirty_ops:
-                self._save()
-
-    def is_karar_done(self, karar_id: str) -> bool:
-        return karar_id in self.karar_set
-
-    def mark_karar(self, karar_id: str, had_pdf: bool):
-        with self.lock:
-            if karar_id not in self.karar_set:
-                self.karar_set.add(karar_id)
-                self.data["toplam_karar"] += 1
-                if had_pdf:
-                    self.data["toplam_pdf"] += 1
-                self._dirty_ops += 1
-                if self._dirty_ops >= CHECKPOINT_SAVE_EVERY:
-                    self._save()
-
-    def mark_page(self, page: int):
-        with self.lock:
-            if page not in self.page_set:
-                self.page_set.add(page)
-                self._dirty_ops += 1
-                if self._dirty_ops >= CHECKPOINT_SAVE_EVERY:
-                    self._save()
-
-    def reset(self):
-        with self.lock:
-            self.data = {
-                "tamamlanan_kararlar": [],
-                "tamamlanan_sayfalar": [],
-                "toplam_karar": 0,
-                "toplam_pdf": 0,
-            }
-            self.karar_set = set()
-            self.page_set = set()
-            self._save()
-
-
 def make_session() -> requests.Session:
     return core_build_session(
         base_url=BASE_URL,
@@ -284,41 +116,6 @@ def make_session() -> requests.Session:
 def get_thread_session() -> requests.Session:
     return core_get_thread_session("aihm_downloader", builder=make_session)
 
-
-def _compute_backoff(attempt: int, retry_after: str | None = None) -> float:
-    if retry_after:
-        try:
-            return max(float(retry_after), 0.0)
-        except ValueError:
-            pass
-    base = RETRY_DELAY * (2 ** (attempt - 1))
-    jitter = random.uniform(0, base * JITTER_RATIO)
-    return base + jitter
-
-
-def request_with_retry(session: requests.Session, method: str, url: str, *, acceptable_statuses: set[int] | None = None, **kwargs) -> requests.Response:
-    acceptable_statuses = acceptable_statuses or {200}
-    for attempt in range(1, MAX_RETRIES + 1):
-        try:
-            timeout = kwargs.pop("timeout", 30)
-            r = session.request(method=method, url=url, timeout=timeout, **kwargs)
-            if r.status_code in acceptable_statuses:
-                return r
-            if r.status_code == 429 or 500 <= r.status_code < 600:
-                if attempt == MAX_RETRIES:
-                    return r
-                delay = _compute_backoff(attempt, r.headers.get("Retry-After"))
-                log.warning(f"Retry {attempt}/{MAX_RETRIES - 1} | HTTP {r.status_code} | {url} | {delay:.1f}s bekleniyor")
-                time.sleep(delay)
-                continue
-            r.raise_for_status()
-            return r
-        except Exception as e:
-            if attempt == MAX_RETRIES:
-                raise
-            delay = _compute_backoff(attempt)
-            log.warning(f"Retry {attempt}/{MAX_RETRIES - 1} | İstek hatası | {url} | {e} | {delay:.1f}s sonra tekrar")
-            time.sleep(delay)
 
 
 def build_search_params(start: int, length: int) -> dict[str, str]:
@@ -397,20 +194,22 @@ def download_pdf(session: requests.Session, karar: dict, out_path: Path, hash_re
             timeout=60,
             stream=True,
         )
-        if r.status_code == 200 and "pdf" in r.headers.get("Content-Type", "").lower():
+        ext = detect_download_extension(b"", r.headers.get("Content-Type", ""), karar["pdf_url"])
+        if r.status_code == 200 and ext in {".pdf", ".doc", ".docx", ".json"}:
+            final_path = out_path.with_suffix(ext)
             etag = r.headers.get("ETag", "")
             last_modified = r.headers.get("Last-Modified", "")
-            with open(out_path, "wb") as f:
+            with open(final_path, "wb") as f:
                 for chunk in r.iter_content(65536):
                     f.write(chunk)
             orig = hash_registry.check_and_register(
-                out_path,
+                final_path,
                 karar["karar_id"],
                 etag=etag,
                 last_modified=last_modified,
             )
             if orig:
-                out_path.unlink(missing_ok=True)
+                final_path.unlink(missing_ok=True)
                 return f"duplicate:{orig}"
             return "ok"
         if r.status_code == 204:
@@ -431,6 +230,11 @@ def register_existing_pdf(pdf_path: Path, karar_id: str, hash_registry: HashRegi
     if orig:
         return f"duplicate:{orig}"
     return "exists"
+
+
+def find_existing_document(base_stem: str) -> Path | None:
+    candidates = sorted(path for path in OUT_DIR.glob(f"{base_stem}.*") if path.is_file())
+    return candidates[0] if candidates else None
 
 
 def check_remote_pdf_change(session: requests.Session, karar: dict, hash_registry: HashRegistry) -> str:
@@ -456,7 +260,8 @@ def check_remote_pdf_change(session: requests.Session, karar: dict, hash_registr
             return "not_modified"
         if r.status_code in {204, 404}:
             return "not_found"
-        if r.status_code == 200 and "pdf" in r.headers.get("Content-Type", "").lower():
+        ext = detect_download_extension(b"", r.headers.get("Content-Type", ""), karar["pdf_url"])
+        if r.status_code == 200 and ext in {".pdf", ".doc", ".docx", ".json"}:
             etag = r.headers.get("ETag", "")
             last_modified = r.headers.get("Last-Modified", "")
             hash_registry.update_remote_meta(karar_id, etag=etag, last_modified=last_modified)
@@ -489,7 +294,7 @@ def isle_karar(
         return "skip"
 
     meta_path = OUT_DIR / f"meta_{karar_id}.json"
-    pdf_path = OUT_DIR / f"{karar_id}.pdf"
+    pdf_path = find_existing_document(karar_id) or (OUT_DIR / f"{karar_id}.pdf")
 
     try:
         if not meta_path.exists():
@@ -501,6 +306,7 @@ def isle_karar(
         pdf_status = "exists"
         if not pdf_path.exists():
             pdf_status = download_pdf(session, karar, pdf_path, hash_registry)
+            pdf_path = find_existing_document(karar_id) or pdf_path
         elif karar_id not in hash_registry.id_index:
             pdf_status = register_existing_pdf(pdf_path, karar_id, hash_registry)
         elif remote_check:
@@ -509,6 +315,7 @@ def isle_karar(
                 log.info(f"PDF değişikliği tespit edildi, yeniden indiriliyor: {karar_id}")
                 pdf_path.unlink(missing_ok=True)
                 pdf_status = download_pdf(session, karar, pdf_path, hash_registry)
+                pdf_path = find_existing_document(karar_id) or pdf_path
             elif remote_status == "not_found":
                 pdf_status = "not_found"
         else:
@@ -517,11 +324,15 @@ def isle_karar(
         had_pdf = pdf_status in ("ok", "exists")
         if pdf_status.startswith("duplicate:"):
             meta["duplicate_of"] = pdf_status.split(":", 1)[1]
+            meta["saved_extension"] = pdf_path.suffix.lower() if pdf_path.exists() else ""
             atomic_write_json(meta_path, meta)
             checkpoint.mark_karar(karar_id, False)
             log.info(f"DUPLICATE {karar_id} -> {meta['duplicate_of']}")
             return "duplicate"
 
+        if pdf_path.exists():
+            meta["saved_extension"] = pdf_path.suffix.lower()
+            atomic_write_json(meta_path, meta)
         checkpoint.mark_karar(karar_id, had_pdf)
         log.info(f"OK {karar_id}")
         return "ok"
