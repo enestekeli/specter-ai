@@ -116,6 +116,14 @@ SOURCE_CONFIGS: dict[str, SourceConfig] = {
         supports_limit=True,
         timeout_seconds=7200,
     ),
+    "epdk": SourceConfig(
+        key="epdk",
+        script_path=ROOT_DIR / "sources" / "epdk" / "epdk_kurul_kararlari_downloader.py",
+        output_subdir="epdk_kurul_kararlari",
+        supports_dry_run=True,
+        supports_limit=True,
+        timeout_seconds=7200,
+    ),
 }
 
 
