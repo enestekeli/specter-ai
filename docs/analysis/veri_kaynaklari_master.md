@@ -1,614 +1,551 @@
-# Specter.ai — Türk Hukuku Veri Kaynakları Master Belgesi
+# Specter.ai - Turk Hukuku Veri Kaynaklari Master Belgesi
 
-Bu belge, Specter.ai'nin ihtiyaç duyduğu tüm Türk hukuku veri kaynaklarını kapsar.
-Her kaynak için **kapsam**, **teknik zorluk**, **scraper durumu** ve **öncelik** bilgisi verilmiştir.
+Bu belge Specter.ai icin hedeflenen Turk hukuku veri kaynaklarini, bunlarin is degerini, teknik zorlugunu ve uygulama durumunu tek yerden izlemek icin tutulur.
 
-**Son güncelleme:** 2026-04-07
+Amac:
+- kaynak envanterini netlestirmek
+- repo'daki gercek implementasyon durumuyla belgeyi hizalamak
+- onceliklendirme ve bagimliliklari gorunur kilmak
+
+Bu belge teknik exploit playbook'u degildir. Captcha/WAF gibi ayrintili erisim stratejileri gerekirse ayri analiz belgelerinde tutulur.
+
+Son guncelleme: 2026-04-07
 
 ---
 
-## Kısa Özet
+## Durum Modeli
 
-| Kategori | Kaynak Sayısı | Scraper Durumu |
+Bu belge boyunca tek durum modeli kullanilir:
+
+| Durum | Anlam |
+|---|---|
+| `planned` | Kaynak tanimli ama scraper yok |
+| `implemented` | Scraper yazildi, fakat yeterince dogrulanmadi |
+| `validated` | Scraper lokal/test seviyesinde dogrulandi |
+| `production_running` | Orkestrator icinde duzenli kosuyor |
+| `blocked` | Teknik/hukuki nedenle bilerek bekletiliyor |
+
+Not:
+- `implemented` ve `validated` kod varligini anlatir.
+- `production_running` operasyonel durumu anlatir.
+- Kapsam yuzdesi ve veri hacmi ayri alanlarda tutulur; durum yerine gecmez.
+
+---
+
+## Repo Ile Hizali Aktif Source Envanteri
+
+Asagidaki tablo repo'daki aktif source registry ile birebir hizalidir.
+
+| Source Key | Script | Cikti Dizini | Durum | Not |
+|---|---|---|---|---|
+| `kms` | `sources/kms/mevzuat_downloader.py` | `data/raw/mevzuat` | `implemented` | Buyuk ana mevzuat kaynagi; tam kapsam run henuz baseline asamasinda |
+| `aihm` | `sources/aihm/aihm_downloader.py` | `data/raw/aihm_turkiye_kararlari` | `validated` | Teknik olarak oturmus; kapsam buyutme ayri konu |
+| `aym_norm` | `sources/aym/aym_norm_downloader.py` | `data/raw/aym_norm_kararlar` | `validated` | Sistemsel onceligi yuksek |
+| `aym_siyasi_parti` | `sources/aym/aym_siyasi_parti_downloader.py` | `data/raw/aym_siyasi_parti_kararlari` | `validated` | run summary ve kapsam takibi duzenli izlenmeli |
+| `detsis` | `sources/detsis/detsis_kaysis_pipeline.py` | `data/raw/detsis_kaysis` | `validated` | Kaynak kesfi ve KMS evreni icin destekleyici ana pipeline |
+| `rekabet` | `sources/rekabet/rekabet_kararlari_downloader.py` | `data/raw/rekabet_kurumu_kararlari` | `implemented` | Ilk kapsamli run ve coverage baseline bekleniyor |
+| `kvkk` | `sources/kvkk/kvkk_karar_ozetleri_downloader.py` | `data/raw/kvkk_kurul_karar_ozetleri` | `implemented` | Ilk dry-run gecti; ilk kapsamli baseline sonraki adim |
+| `mevzuatgov` | `sources/mevzuatgov/mevzuatgov.py` | `data/raw/mevzuatgov` | `validated` | Indirme aktif; operasyonel ozetlerin duzenli takibi gerekli |
+
+Bu tablo `specter/source_registry.py` ile uyumlu tutulmalidir.
+
+---
+
+## Kisa Ozet
+
+| Kategori | Kaynak Sayisi | Uygulama Durumu |
 |---|---|---|
-| Mevzuat (KAYSİS/KMS) | 201 kurum | ✅ Scraper var, indirme devam ediyor |
-| Mevzuat (mevzuat.gov.tr) | Tüm konsolide metinler | ✅ Scraper var, indirme devam ediyor |
-| Yüksek Yargı Kararları | 5 kaynak | ⚠️ AYM ✅, diğerleri ❌ |
-| Bağımsız Kurul Kararları | 9 kaynak | ⚠️ Rekabet ✅, diğerleri ❌ |
-| ADR / Tahkim Kararları | 3 kaynak | ❌ Tümü yazılmadı |
-| Diğer Özel Kaynaklar | 3 kaynak | ❌ Tümü yazılmadı |
+| Mevzuat | 2 ana kaynak + DETSIS destek katmani | `kms`, `mevzuatgov`, `detsis` mevcut |
+| Yuksek Yargi Kararlari | 7 | AYM mevcut, digerleri planli veya blocked |
+| Bagimsiz Kurul / Idari Otorite Kararlari | 9 | Rekabet ve KVKK mevcut, digerleri planli |
+| Yargi Kurullari | 2 | Planli |
+| ADR / Tahkim | 3 | Planli |
+| Diger Ozel Kaynaklar | 3 | Planli |
+
+Not:
+- Yuksek yargi grubunda AYM Norm, AYM Siyasi Parti, Yargitay, Danistay, Sayistay, Uyusmazlik Mahkemesi ve UYAP Emsal birlikte sayilir.
+- DETSIS bu belgede bagimsiz mevzuat corpus'u degil, KMS kapsam kesfi ve hedef evrenin dayanak katmani olarak ele alinir.
 
 ---
 
-## Bölüm 1 — Mevzuat Kaynakları
+## Stratejik Bagimliliklar
 
-### 1.1 KAYSİS / KMS (kms.kaysis.gov.tr)
+Bu bagimliliklar oncelik tablosundan daha kritiktir:
 
-**Scraper:** `sources/kms/mevzuat_downloader.py` ✅
-**Orkestratör:** `run_all.py --sources kms`
+| Kaynak | Bagimlilik Tipi | Neden |
+|---|---|---|
+| `aym_norm` | Graph / temporal dependency | Iptal edilen normlar ve yururluk etkisi icin temel kaynak |
+| `kms` | Ana corpus dependency | Kurumsal mevzuat omurgasi |
+| `mevzuatgov` | Konsolidasyon dependency | Guncel tek metin ihtiyacini karsilar |
+| Resmi Gazete Arsivi | Temporal verification dependency | Yururluk tarihi, yayim tarihi ve tam metin dogrulamasi |
+| `detsis` | Discovery dependency | KMS hedef kurum evrenini netlestirir |
+| UYAP Emsal | Kurumsal dependency | Bakanlik protokolu olmadan agresif scraping uygun degil |
 
-Türkiye'deki tüm kamu kurumlarının yürürlükteki ve mülga mevzuatını barındıran resmi arşiv.
-DETSİS'e kayıtlı **1.952 kurum** içinden mevzuatı olan **~201 kurum** hedeflenmektedir.
-
-| Alan | Değer |
-|---|---|
-| Hedef kurum sayısı | 201 |
-| Tahmini doküman | ~26.865 |
-| Format | PDF, HTML (Word export) |
-| Bot koruması | Yok |
-| Durum | 🔴 0 kurum tamamlandı — indirme başlatılmadı |
-
-**DETSİS kategori dağılımı (1.952 kurum):**
-
-| Kategori | Kurum Sayısı |
-|---|---|
-| Belediye | 1.407 |
-| Yükseköğretim Kurumu | 211 |
-| Bağlı Kuruluş | 75 |
-| Koordine Kuruluş | 59 |
-| İl Özel İdaresi | 51 |
-| İlgili Kuruluş | 42 |
-| Mahalli İdarelere Bağlı | 33 |
-| Mülki İdareye Bağlı | 30 |
-| Bakanlık | 17 |
-| İlişkili Kuruluş | 11 |
-| Yüksek Yargı Kuruluşu | 6 |
-| Bağımsız/Düzenleyici/Denetleyici | 4 |
-| TBMM Başkanlığı | 1 |
-| Cumhurbaşkanlığı | 1 |
-
-> **Not:** KAYSİS mevzuat kapsamıyla, aşağıdaki bölümlerde listelenen kurumların
-> **mevzuat** ayağı (kanun, yönetmelik, tebliğ, genelge) büyük ölçüde karşılanmaktadır.
-> Ancak bu kurumların **karar/içtihat arşivleri** KAYSİS'te yer almaz — ayrı scraper gerektirir.
+Operasyonel karar:
+- `aym_norm` ve `kms` eksikse sistemin hukuki grafi eksik kalir.
+- `mevzuatgov` olmadan konsolide metin kalitesi duser ama sistem tamamen durmaz.
+- Resmi Gazete, Faz 2 sonrasinda temporal kaliteyi sertlestirir.
 
 ---
+
+## Bolum 1 - Mevzuat Kaynaklari
+
+### 1.1 KAYSIS / KMS
+
+**Source key:** `kms`  
+**Scraper:** `sources/kms/mevzuat_downloader.py`  
+**Orkestrator:** `python run_all.py --sources kms`
+
+Turkiye'deki kamu kurumlarinin yururlukteki ve mulga mevzuatini tasiyan ana kurumsal corpus.
+
+| Alan | Deger |
+|---|---|
+| Kapsam | Kurum bazli mevzuat |
+| Hedef kurum sayisi | ~201 |
+| Tahmini dokuman | ~26.865 |
+| Format | PDF, HTML, Word export benzeri ciktilar |
+| Bot korumasi | Dusuk / yok |
+| Durum | `implemented` |
+| Operasyonel not | Buyuk olcekli run ve kapsam baseline'i duzenli izlenmeli |
+
+DETSIS iliskisi:
+- DETSIS, KMS hedef evrenini cikarmak icin discovery katmani olarak kullanilir.
+- Karar arsivleri KMS icinde yer almaz; onlar ayri scraper gerektirir.
 
 ### 1.2 mevzuat.gov.tr Konsolide Metinler
 
-**Scraper:** `sources/mevzuatgov/mevzuatgov.py` ✅
-**Orkestratör:** `run_all.py --sources mevzuatgov`
+**Source key:** `mevzuatgov`  
+**Scraper:** `sources/mevzuatgov/mevzuatgov.py`  
+**Orkestrator:** `python run_all.py --sources mevzuatgov`
 
-Resmî Gazete'de yayımlanan tüm mevzuatın değişiklik işlenmiş (konsolide) hallerini sunar.
-KAYSİS'ten farkı: son değişiklikler işlenmiş tek metin (KAYSİS'te ayrı değişiklik belgeleri ayrı ayrı bulunur).
+Konsolide metin ihtiyacini karsilar. KMS'teki daginik degisiklik belgelerine gore kullaniciya daha dogrudan deger uretir.
 
-| Alan | Değer |
+| Alan | Deger |
 |---|---|
-| Format | PDF, HTML, DOC |
-| Mevcut indirilen | 18.712 JSON + 7.426 PDF + 9.112 HTML + 2.159 DOC |
-| Bot koruması | Yok |
-| Durum | ⚠️ Devam ediyor — run_summary eksik |
+| Kapsam | Konsolide mevzuat metinleri |
+| Format | PDF, HTML, DOC, JSON |
+| Bot korumasi | Dusuk / yok |
+| Durum | `validated` |
+| Operasyonel not | run summary, coverage ve format dagilimi duzenli izlenmeli |
+
+### 1.3 DETSIS / KAYSIS Discovery Katmani
+
+**Source key:** `detsis`  
+**Scraper:** `sources/detsis/detsis_kaysis_pipeline.py`  
+**Orkestrator:** `python run_all.py --sources detsis`
+
+Bu katman dogrudan karar corpusu degil; KMS hedef kurum evrenini, kurumsal baglantilari ve kapsama analizini saglar.
+
+| Alan | Deger |
+|---|---|
+| Kapsam | Kurum envanteri ve KMS discovery |
+| Rol | Destekleyici ana pipeline |
+| Durum | `validated` |
+| Operasyonel not | KMS hedef listesi ile birlikte surdurulmeli |
 
 ---
 
-## Bölüm 2 — Yüksek Yargı Kararları
+## Bolum 2 - Yuksek Yargi Kararlari
 
-Sistemin "emsal içtihat" omurgası. Bir avukatın en çok ihtiyaç duyduğu kaynak grubudur.
+Bu grup emsal ictihat omurgasidir.
 
----
+### 2.1 Anayasa Mahkemesi - Norm Denetimi
 
-### 2.1 Anayasa Mahkemesi (AYM) — Norm Denetimi
+**Source key:** `aym_norm`  
+**Scraper:** `sources/aym/aym_norm_downloader.py`  
+**Orkestrator:** `python run_all.py --sources aym_norm`
 
-**Scraper:** `sources/aym/aym_norm_downloader.py` ✅
-**Orkestratör:** `run_all.py --sources aym_norm`
-**URL:** `normkararlarbilgibankasi.anayasa.gov.tr`
-
-| Alan | Değer |
+| Alan | Deger |
 |---|---|
-| Veri türü | İptal, itiraz, iptal+itiraz kararları |
-| Format | JSON (API) + PDF (sadece Ara 2025+) |
-| Bot koruması | Yok |
-| Mevcut indirilen | 253 / ~5.514 (%5) |
-| Durum | 🔴 Devam lazım |
+| Veri turu | Iptal, itiraz, iptal+itiraz kararlari |
+| Format | JSON API + PDF |
+| Bot korumasi | Dusuk / yok |
+| Durum | `validated` |
+| Stratejik onem | Cok yuksek |
 
-**Graph önemi:** AYM iptal kararları `(:KanunMaddesi)<-[:IPTAL_ETTI]-(:AYMKarar)` ilişkisini kurar.
-Bu ilişki olmadan "mülga filtresi" ve "Gece Bekçisi" çalışamaz. **Tüm diğer kaynaklar bu olmadan eksik kalır.**
+Graph onemi:
+- `(:KanunMaddesi)<-[:IPTAL_ETTI]-(:AYMKarar)` iliskisini kurar.
+- Mulga filtresi ve temporal yururluk mantigi icin cekirdek kaynaktir.
 
----
+### 2.2 Anayasa Mahkemesi - Siyasi Parti Kararlari
 
-### 2.2 Anayasa Mahkemesi (AYM) — Siyasi Parti Kararları
+**Source key:** `aym_siyasi_parti`  
+**Scraper:** `sources/aym/aym_siyasi_parti_downloader.py`  
+**Orkestrator:** `python run_all.py --sources aym_siyasi_parti`
 
-**Scraper:** `sources/aym/aym_siyasi_parti_downloader.py` ✅
-**Orkestratör:** `run_all.py --sources aym_siyasi_parti`
-
-| Alan | Değer |
+| Alan | Deger |
 |---|---|
-| Veri türü | Siyasi parti kapatma, mali denetim kararları |
-| Mevcut indirilen | 1.838 karar |
-| Durum | ⚠️ run_summary eksik — kontrol lazım |
+| Veri turu | Kapatma, mali denetim ve ilgili siyasi parti kararlari |
+| Format | PDF, JSON, HTML varyantlari |
+| Bot korumasi | Dusuk / yok |
+| Durum | `validated` |
+| Operasyonel not | run summary ve kapsama takibi iyilestirilmeli |
 
----
+### 2.3 Yargitay
 
-### 2.3 Yargıtay
+**Scraper:** Yok  
+**Durum:** `planned`
 
-**Scraper:** ❌ Yazılmadı
-**URL:** `karararama.yargitay.gov.tr`
-
-| Alan | Değer |
+| Alan | Deger |
 |---|---|
-| Veri türü | Hukuk/Ceza Genel Kurul ve Daire kararları |
-| Tahmini hacim | Milyonlarca karar |
-| Bot koruması | 🔴 hCaptcha + Cloudflare WAF |
-| Teknik araç | `curl_cffi` (TLS impersonation) + 2captcha |
-| Öncelik | Faz 2 sonu — Danıştay altyapısı kanıtlandıktan sonra |
+| Veri turu | Hukuk ve ceza daire / kurul kararlari |
+| Tahmini hacim | Cok yuksek |
+| Teknik zorluk | Cok yuksek |
+| Oncelik | Danistay yaklasimi kanitlandiktan sonra |
 
-**Teknik not:**
-```python
-# YANLIŞ — Cloudflare 403 döner
-import requests
-r = requests.get("https://karararama.yargitay.gov.tr/...")
+Not:
+- Bu belge erisim bypass ayrintilarini tutmaz.
+- Gerekirse ayri acquisition risk belgesinde tutulur.
 
-# DOĞRU — TLS parmak izi Chrome gibi görünür
-from curl_cffi import requests as cffi_requests
-session = cffi_requests.Session(impersonate="chrome120")
-r = session.get("https://karararama.yargitay.gov.tr/...")
+### 2.4 Danistay
 
-# hCaptcha çözümü
-from twocaptcha import TwoCaptcha
-solver = TwoCaptcha(API_KEY)
-result = solver.hcaptcha(sitekey="SITE_KEY", url="https://karararama.yargitay.gov.tr")
-captcha_token = result["code"]
-```
+**Scraper:** Yok  
+**Durum:** `planned`
 
-**DETSİS:** ✅ "Yargıtay Başkanlığı" kayıtlı — mevzuat KAYSİS'ten geliyor
-
----
-
-### 2.4 Danıştay
-
-**Scraper:** ❌ Yazılmadı
-**URL:** `karararama.danistay.gov.tr`
-
-| Alan | Değer |
+| Alan | Deger |
 |---|---|
-| Veri türü | İdari yargı emsalleri (devlete/belediyeye karşı davalar) |
-| Bot koruması | 🟠 Google reCaptcha + dinamik form |
-| Teknik araç | Playwright + 2captcha |
-| Öncelik | Faz 2 ortası |
+| Veri turu | Idari yargi emsal kararlari |
+| Teknik zorluk | Yuksek |
+| Oncelik | Faz 2-3 |
+| Not | Resmi Gazete ile kismi cakisma olabilir |
 
-**Önemli not:** Bazı Danıştay kararları Resmî Gazete'de tam metin yayımlanır.
-mevzuatgov scraper tamamlandıktan sonra çakışan kararlar zaten sistemde olacak.
+### 2.5 Sayistay
 
-**DETSİS:** ✅ "Danıştay Başkanlığı" kayıtlı
+**Scraper:** Yok  
+**Durum:** `planned`
 
----
-
-### 2.5 Sayıştay
-
-**Scraper:** ❌ Yazılmadı
-**URL:** `sayistay.gov.tr`
-
-| Alan | Değer |
+| Alan | Deger |
 |---|---|
-| Veri türü | Kamu zararı, ihale fesat, belediye zimmet/harcama kararları |
-| Format | PDF (periyodik yayımlanan raporlar) |
-| Bot koruması | 🟢 Yok |
-| Teknik araç | requests + PDF indirme (pymupdf/OCR) |
-| Öncelik | Faz 2 başı — düşük asılı meyve |
+| Veri turu | Kamu zarari, ihale, zimmet, rapor ve kararlar |
+| Format | PDF agirlikli |
+| Teknik zorluk | Orta |
+| Oncelik | Faz 2 basi |
 
-**DETSİS:** ✅ "Sayıştay Başkanlığı" kayıtlı — mevzuat KAYSİS'ten geliyor
+### 2.6 Uyusmazlik Mahkemesi
 
----
+**Scraper:** Yok  
+**Durum:** `planned`
 
-### 2.6 Uyuşmazlık Mahkemesi
-
-**Scraper:** ❌ Yazılmadı
-**URL:** `uyusmazlik.gov.tr`
-
-| Alan | Değer |
+| Alan | Deger |
 |---|---|
-| Veri türü | Adli/idari yargı görev uyuşmazlığı kararları |
+| Veri turu | Adli / idari gorev uyusmazligi kararlari |
 | Format | HTML liste + PDF |
-| Bot koruması | 🟢 Yok |
-| Teknik araç | requests + BeautifulSoup |
-| Öncelik | Faz 2 başı (Sayıştay ile paralel) |
-
-**DETSİS:** ✅ "Uyuşmazlık Mahkemesi Başkanlığı" kayıtlı
-
----
+| Teknik zorluk | Dusuk / orta |
+| Oncelik | Faz 2 basi |
 
 ### 2.7 UYAP Emsal Kararlar
 
-**Scraper:** ⛔ Bakanlık protokolü sonrasına ertelendi
-**URL:** `emsal.uyap.gov.tr`
+**Scraper:** Yok  
+**Durum:** `blocked`
 
-| Alan | Değer |
+| Alan | Deger |
 |---|---|
-| Veri türü | İlk Derece + İstinaf (BAM/BİM) kararları — tüm yargı |
-| Bot koruması | 🔴 WAF + API rate-limit |
-| Özel durum | Agresif scraping, Adalet Bakanlığı API protokol sürecini riske atar |
-| Karar | **Bakanlık resmi API protokolü imzalanana kadar bekle** |
+| Veri turu | Ilk derece + istinaf emsal kararlari |
+| Teknik zorluk | Cok yuksek |
+| Block nedeni | Bakanlik protokolu / kurumsal erisim sureci |
+| Karar | Resmi erisim modeli netlesmeden beklet |
 
 ---
 
-## Bölüm 3 — Bağımsız Kurul ve İdari Otorite Kararları
-
-Şirket hukuku, ticaret ve bilişim avukatları için en değerli karar arşivleri.
-
----
+## Bolum 3 - Bagimsiz Kurul ve Idari Otorite Kararlari
 
 ### 3.1 Rekabet Kurumu
 
-**Scraper:** `sources/rekabet/rekabet_kararlari_downloader.py` ✅
-**Orkestratör:** `run_all.py --sources rekabet`
-**URL:** `rekabet.gov.tr`
+**Source key:** `rekabet`  
+**Scraper:** `sources/rekabet/rekabet_kararlari_downloader.py`  
+**Orkestrator:** `python run_all.py --sources rekabet`
 
-| Alan | Değer |
+| Alan | Deger |
 |---|---|
-| Veri türü | Tekel/kartel soruşturma, birleşme-devralma, muafiyet kararları |
-| Format | PDF (kısmen gizleme içerir) |
-| Bot koruması | 🟢 Yok |
-| Mevcut indirilen | 0 (scraper yeni, test edilmedi) |
-| Durum | 🔴 İlk çalıştırma bekleniyor |
+| Veri turu | Kartel, birlesme-devralma, muafiyet, ihlal kararlari |
+| Format | PDF agirlikli; format helper ile coklu uzanti desteklenir |
+| Bot korumasi | Dusuk / yok |
+| Durum | `implemented` |
+| Operasyonel not | Ilk kapsamli run, baseline ve coverage takibi gerekli |
 
-**Gizleme (Masked OCR) notu:**
-```python
-# PDF içinde beyaz dikdörtgen üzerine beyaz metin → boş string döner
-has_redaction = "[GİZLİ]" in text or len([b for b in blocks if b[4] == ""]) > 3
-# Chunk metadata'sına ekle: LLM'e "Bu belgede X adet gizlenen alan mevcuttur" notu ver
-```
+### 3.2 KVKK
 
-**DETSİS:** ✅ Rekabet Kurumu Başkanlığı kayıtlı
+**Source key:** `kvkk`  
+**Scraper:** `sources/kvkk/kvkk_karar_ozetleri_downloader.py`  
+**Orkestrator:** `python run_all.py --sources kvkk`  
+**Durum:** `implemented`
 
----
-
-### 3.2 KVKK (Kişisel Verileri Koruma Kurulu)
-
-**Scraper:** ❌ Yazılmadı
-**URL:** `kvkk.gov.tr/karar-arama`
-
-| Alan | Değer |
+| Alan | Deger |
 |---|---|
-| Veri türü | Veri ihlali cezaları, ilke kararları |
-| Format | HTML tablo (tam metin, yapılandırılmış) |
-| Bot koruması | 🟢 Yok |
-| Teknik araç | requests + BeautifulSoup |
-| Öncelik | **Hemen — Faz 1 (en düşük asılı meyve)** |
-| Tahmini geliştirme | ~2 saat |
+| Veri turu | Veri ihlali, ilke karari, idari para cezasi |
+| Format | Yapilandirilmis HTML tablo |
+| Teknik zorluk | Dusuk |
+| Oncelik | Hemen |
+| Operasyonel not | Ilk dry-run gecti; kapsamli run, manifest baseline ve coverage izleme sonraki adim |
 
-**Özellik:** Karar no, tarih, ihlal konusu, ceza miktarı → structured metadata.
-Enterprise segment (KVKK danışmanlığı) için anında değer.
+### 3.3 KIK
 
-**DETSİS:** ✅ "Kişisel Verileri Koruma Kurumu Başkanlığı" kayıtlı
+**Scraper:** Yok  
+**Durum:** `planned`
 
----
-
-### 3.3 KİK (Kamu İhale Kurumu)
-
-**Scraper:** ❌ Yazılmadı
-**URL:** `kik.gov.tr`
-
-| Alan | Değer |
+| Alan | Deger |
 |---|---|
-| Veri türü | İhale uyuşmazlık, fesat iptal, itiraz kararları |
-| Format | HTML (sayfalı liste) |
-| Bot koruması | 🟠 Form POST pagination |
-| Teknik araç | `httpx` + `asyncio` (Playwright gerekmez) |
-| Öncelik | Faz 2 başı |
+| Veri turu | Ihale uyusmazlik ve itiraz kararlari |
+| Format | HTML / POST pagination |
+| Teknik zorluk | Orta-yuksek |
+| Oncelik | Faz 2 |
 
-**Pagination tekniği:**
-```python
-# Chrome DevTools → Network → XHR ile POST body yakala
-body = {"pageIndex": 0, "pageSize": 10, "karar_tipi": "itirazkararı"}
-# httpx.post() ile pageIndex artırarak tüm sayfalara eriş
-```
+### 3.4 SPK
 
-**DETSİS:** ✅ "Kamu İhale Kurumu Başkanlığı" kayıtlı
+**Scraper:** Yok  
+**Durum:** `planned`
 
----
-
-### 3.4 SPK (Sermaye Piyasası Kurulu)
-
-**Scraper:** ❌ Yazılmadı
-**URL:** `spk.gov.tr`
-
-| Alan | Değer |
+| Alan | Deger |
 |---|---|
-| Veri türü | Haftalık bülten kararları, manipülasyon cezaları, şirket izinleri |
-| Format | Dinamik HTML tablo + PDF |
-| Bot koruması | 🟡 Orta |
-| Teknik araç | requests + BeautifulSoup |
-| Öncelik | Faz 2 |
-
-**DETSİS:** ✅ "Sermaye Piyasası Kurulu Başkanlığı" kayıtlı
-
----
-
-### 3.5 BDDK (Bankacılık Düzenleme ve Denetleme Kurumu)
-
-**Scraper:** ❌ Yazılmadı
-**URL:** `bddk.org.tr`
-
-| Alan | Değer |
-|---|---|
-| Veri türü | Banka iptalleri, faaliyet izinleri, idari para cezaları, kurul kararları |
-| Format | PDF (aranabilir metin — pymupdf direkt çalışır) |
-| Bot koruması | 🟡 Orta |
-| Teknik araç | requests + pymupdf |
-| Öncelik | Faz 2 |
-
-**DETSİS:** ✅ "Bankacılık Düzenleme ve Denetleme Kurumu Başkanlığı" kayıtlı
-
----
-
-### 3.6 MASAK (Mali Suçları Araştırma Kurulu)
-
-**Scraper:** ❌ Yazılmadı
-**URL:** `masak.gov.tr`
-
-| Alan | Değer |
-|---|---|
-| Veri türü | Kara para aklama risk bültenleri, uygulama kararları, rehberler |
-| Format | PDF (taranmış — OCR gerektirir) |
-| Bot koruması | 🟡 Orta |
-| Teknik araç | requests + pytesseract (OCR fallback) |
-| Öncelik | Faz 2 |
-
-> ⚠️ **DETSİS'te YOK** — Hazine ve Maliye Bakanlığı bünyesinde ama bağımsız DETSİS kaydı yok.
-> Mevzuat için de ayrı scraper veya KAYSİS'te Hazine Bakanlığı altında arama gerekebilir.
-
-**OCR notu:** BDDK PDF'leri aranabilir metin içerir, MASAK raporları taranmıştır.
-Aynı parser kullanmak kaliteyi düşürür. Strateji: önce pymupdf dene, boş dönerse OCR'a geç
-(mevcut ETL fallback chain mantığıyla uyumlu).
-
----
-
-### 3.7 RTÜK (Radyo ve Televizyon Üst Kurulu)
-
-**Scraper:** ❌ Yazılmadı
-**URL:** `rtuk.gov.tr`
-
-| Alan | Değer |
-|---|---|
-| Veri türü | TV/Radyo/İnternet yayın cezaları, kapatma kararları, ilke kararları |
+| Veri turu | Bulten kararlar, manipulasyon cezalari, izinler |
 | Format | HTML + PDF |
-| Bot koruması | 🟡 Orta |
-| Teknik araç | requests + BeautifulSoup |
-| Öncelik | Faz 2 |
+| Teknik zorluk | Orta |
+| Oncelik | Faz 2 |
 
-**DETSİS:** ✅ "Radyo ve Televizyon Üst Kurulu Başkanlığı" kayıtlı
+### 3.5 BDDK
 
----
+**Scraper:** Yok  
+**Durum:** `planned`
 
-### 3.8 EPDK (Enerji Piyasası Düzenleme Kurumu)
-
-**Scraper:** ❌ Yazılmadı
-**URL:** `epdk.gov.tr`
-
-| Alan | Değer |
+| Alan | Deger |
 |---|---|
-| Veri türü | Elektrik/Doğalgaz/Petrol şirket ceza ve lisans kararları |
-| Format | Dinamik HTML karar listesi + PDF |
-| Bot koruması | 🟡 Orta |
-| Teknik araç | requests + BeautifulSoup |
-| Öncelik | Faz 2 |
+| Veri turu | Faaliyet izinleri, para cezasi, kurul kararlari |
+| Format | PDF |
+| Teknik zorluk | Orta |
+| Oncelik | Faz 2 |
 
-**DETSİS:** ✅ "Enerji Piyasası Düzenleme Kurumu Başkanlığı" kayıtlı
+### 3.6 MASAK
 
----
+**Scraper:** Yok  
+**Durum:** `planned`
 
-### 3.9 TİHEK (Türkiye İnsan Hakları ve Eşitlik Kurumu) + Kamu Denetçiliği (Ombudsman)
-
-**Scraper:** ❌ Yazılmadı
-
-| Alan | Değer |
+| Alan | Deger |
 |---|---|
-| Veri türü | Ayrımcılık cezaları, eşitlik ihlal kararları, Ombudsman tavsiye kararları |
-| Format | PDF rapor dizinleri |
-| Bot koruması | 🟢 Yok |
-| Teknik araç | requests + pymupdf |
-| Öncelik | Faz 2 |
+| Veri turu | Risk bultenleri, rehberler, uygulama kararlar |
+| Format | PDF, kismen OCR ihtiyacli |
+| Teknik zorluk | Orta |
+| Oncelik | Faz 2 |
+| DETSIS notu | Bagimsiz kaydi net degil; kurum eslesmesi ayrica dogrulanmali |
 
-**DETSİS:** ✅ "Türkiye İnsan Hakları ve Eşitlik Kurumu Başkanlığı" kayıtlı
+### 3.7 RTUK
 
----
+**Scraper:** Yok  
+**Durum:** `planned`
 
-## Bölüm 4 — Yargı Kurulları
-
-### 4.1 YSK (Yüksek Seçim Kurulu)
-
-**Scraper:** ❌ Yazılmadı
-**URL:** `ysk.gov.tr`
-
-| Alan | Değer |
+| Alan | Deger |
 |---|---|
-| Veri türü | Seçim itiraz kararları, siyasi parti kararları, ilke kararları |
+| Veri turu | Yayin cezalari, ilke kararlari |
 | Format | HTML + PDF |
-| Bot koruması | 🟡 Orta |
-| Öncelik | Faz 2 |
+| Teknik zorluk | Orta |
+| Oncelik | Faz 2 |
 
-**DETSİS:** ✅ "Yüksek Seçim Kurulu" kayıtlı
+### 3.8 EPDK
 
----
+**Scraper:** Yok  
+**Durum:** `planned`
 
-### 4.2 HSK (Hâkimler ve Savcılar Kurulu)
-
-**Scraper:** ❌ Yazılmadı
-**URL:** `hsk.gov.tr`
-
-| Alan | Değer |
+| Alan | Deger |
 |---|---|
-| Veri türü | Hâkim/savcı disiplin kararları, atama ilkeleri |
+| Veri turu | Lisans, ceza ve piyasa kararlar |
 | Format | HTML + PDF |
-| Bot koruması | 🟡 Orta |
-| Öncelik | Faz 2-3 |
+| Teknik zorluk | Orta |
+| Oncelik | Faz 2 |
 
-**DETSİS:** ✅ "Hâkimler ve Savcılar Kurulu Başkanlığı" kayıtlı
+### 3.9 TIHEK ve Kamu Denetciligi
 
----
+**Scraper:** Yok  
+**Durum:** `planned`
 
-## Bölüm 5 — ADR / Tahkim Kararları
-
-Alternatif uyuşmazlık çözümü kararları. Graph'ta `(:TahkimKarari)` node tipi ile ayrı modellenir.
-
-> **Emsal ağırlığı notu:** Tahkim kararları genellikle tarafları bağlar, Yargıtay kararları gibi
-> genel emsal değeri taşımaz. RAG retrieval'da rank hesabına dahil edilmeli:
-> `emsal_agirlik: "dusuk"` — Yargıtay kararı ile aynı rank'te dönemez.
-
----
-
-### 5.1 TBB Müşteri Hakem Heyeti (Türkiye Bankalar Birliği)
-
-**Scraper:** ❌ Yazılmadı
-**URL:** `tbb.org.tr`
-
-| Alan | Değer |
+| Alan | Deger |
 |---|---|
-| Veri türü | Bireysel/kurumsal kredi itirazı, kart uyuşmazlığı kararları |
-| Format | JavaScript ağırlıklı arama arayüzü |
-| Bot koruması | 🟠 Zor — Headless browser gerekir |
-| Teknik araç | Playwright |
-| Öncelik | Faz 2-3 |
+| Veri turu | Ayrimcilik, esitsizlik, tavsiye ve ihlal kararlari |
+| Format | PDF agirlikli |
+| Teknik zorluk | Dusuk / orta |
+| Oncelik | Faz 2 |
 
 ---
+
+## Bolum 4 - Yargi Kurullari
+
+### 4.1 YSK
+
+**Scraper:** Yok  
+**Durum:** `planned`
+
+| Alan | Deger |
+|---|---|
+| Veri turu | Secim itiraz, siyasi parti ve ilke kararlari |
+| Format | HTML + PDF |
+| Teknik zorluk | Orta |
+| Oncelik | Faz 2 |
+
+### 4.2 HSK
+
+**Scraper:** Yok  
+**Durum:** `planned`
+
+| Alan | Deger |
+|---|---|
+| Veri turu | Disiplin, ilke ve atama baglamli kararlar |
+| Format | HTML + PDF |
+| Teknik zorluk | Orta |
+| Oncelik | Faz 2-3 |
+
+---
+
+## Bolum 5 - ADR / Tahkim Kararlari
+
+Tahkim kaynaklari graph'ta ayri tip olarak modellenmelidir. Genel emsal agirligi yuksek yargi kararlarindan dusuktur.
+
+### 5.1 TBB Musteri Hakem Heyeti
+
+**Scraper:** Yok  
+**Durum:** `planned`
+
+| Alan | Deger |
+|---|---|
+| Veri turu | Kart, kredi ve bankacilik uyusmazlik kararlari |
+| Teknik zorluk | Yuksek |
+| Oncelik | Faz 2-3 |
 
 ### 5.2 Sigorta Tahkim Komisyonu
 
-**Scraper:** ❌ Yazılmadı
-**URL:** `sigortatahkim.org`
+**Scraper:** Yok  
+**Durum:** `planned`
 
-| Alan | Değer |
+| Alan | Deger |
 |---|---|
-| Veri türü | Trafik kazası kusur oranı, hasar/değer kaybı hakem kararları |
-| Format | Yıllık karar arşivi HTML/PDF |
-| Bot koruması | 🟡 Orta |
-| Teknik araç | requests + BeautifulSoup + pymupdf |
-| Öncelik | Faz 2 (Tazminat hesaplama veritabanı için değerli) |
-
-**Quantitative Law notu:**
-```cypher
-(:TazminatKarar {
-  tarih: date,
-  kusur_orani: 0.75,
-  maddi_tazminat: 150000,
-  manevi_tazminat: 50000,
-  arac_degeri: 420000
-})
-// → "Benzer kazalarda ortalama tazminat nedir?" sorusuna Graph aggregation ile cevap
-// MATCH (k:TazminatKarar) WHERE k.tarih > date("2022-01-01") RETURN avg(k.maddi_tazminat)
-```
-
----
+| Veri turu | Hasar, kusur, deger kaybi ve tazminat kararlari |
+| Teknik zorluk | Orta |
+| Oncelik | Faz 2 |
 
 ### 5.3 ISTAC ve TFF Tahkim
 
-**Scraper:** ❌ Yazılmadı
+**Scraper:** Yok  
+**Durum:** `planned`
 
-| Alan | Değer |
+| Alan | Deger |
 |---|---|
-| Veri türü | Uluslararası ticari tahkim (ISTAC), spor hukuku UÇK kararları (TFF) |
-| Format | Duyuru/bülten özetleri, PDF |
-| Bot koruması | 🟢 Kolay/Orta |
-| Öncelik | Faz 3 |
-
-**ISTAC notu:** Uluslararası ticaret hukuku için güçlü emsal — `emsal_agirlik: "orta"` (TBB'den yüksek, Yargıtay'dan düşük).
+| Veri turu | Ticari tahkim ve spor hukuku tahkim kararlari |
+| Teknik zorluk | Orta |
+| Oncelik | Faz 3 |
 
 ---
 
-## Bölüm 6 — Diğer Özel Kaynaklar
+## Bolum 6 - Diger Ozel Kaynaklar
 
-### 6.1 Resmî Gazete Arşivi
+### 6.1 Resmi Gazete Arsivi
 
-**Scraper:** ❌ Yazılmadı (tasarım: `docs/analysis/mulga_temporal_cozum.md` Bölüm 13)
-**URL:** `resmigazete.gov.tr`
+**Scraper:** Yok  
+**Durum:** `planned`
 
-| Alan | Değer |
+| Alan | Deger |
 |---|---|
-| Veri türü | Tüm yayımlanan mevzuat + bazı Danıştay/AYM kararları tam metni |
+| Veri turu | Yayimlanan mevzuat ve secili tam metin kararlar |
 | Format | HTML + PDF |
-| Bot koruması | 🟢 Kolay |
-| Öncelik | Faz 2 — KMS tamamlandıktan sonra |
+| Teknik zorluk | Dusuk / orta |
+| Oncelik | KMS sonrasinda Faz 2 |
 
-**Not:** KMS zaten ikincil kaynak olarak Resmî Gazete referanslarını içeriyor.
-Ana kullanım: AYM iptal kararlarının yürürlük tarihi ("Gece Bekçisi" için) ve Danıştay kararlarının tam metni.
+Ana deger:
+- yururluk tarihi dogrulamasi
+- AYM ve Danistay icin temporal destek
 
----
+### 6.2 TBMM Acik Veri / Kanun Arama
 
-### 6.2 TBMM Açık Veri / Kanun Arama
+**Scraper:** Yok  
+**Durum:** `planned`
 
-**Scraper:** ❌ Yazılmadı
-**URL:** `acikveri.tbmm.gov.tr`
-
-| Alan | Değer |
+| Alan | Deger |
 |---|---|
-| Veri türü | Kanun tasarıları, kabul edilen kanunlar, meclis tutanakları |
-| Format | API mevcut |
-| Bot koruması | 🟢 Yok |
-| Teknik araç | API doğrudan |
-| Öncelik | Faz 2-3 |
-
-**DETSİS:** ✅ "Türkiye Büyük Millet Meclisi Başkanlığı" kayıtlı
-
----
+| Veri turu | Kanun tasarilari, kabul edilen kanunlar, tutanaklar |
+| Teknik zorluk | Dusuk |
+| Oncelik | Faz 2-3 |
 
 ### 6.3 e-Devlet Hukuki Belgeler
 
-| Alan | Değer |
+**Scraper:** Yok  
+**Durum:** `planned`
+
+| Alan | Deger |
 |---|---|
-| Kapsam | Bazı kurumların e-Devlet üzerinden sunduğu belgeler |
-| Durum | Analiz yapılmadı — Faz 3 değerlendirmesi |
+| Veri turu | Kurum bazli cesitli belgeler |
+| Teknik zorluk | Bilinmiyor |
+| Oncelik | Faz 3 degerlendirmesi |
 
 ---
 
-## Bölüm 7 — Öncelik Sırası
+## Oncelik Sirasi
 
-| Öncelik | Kaynak | Scraper | Zorluk | Hafta |
-|:---:|---|:---:|---|---|
-| 1 | AYM Norm Kararları | ✅ Var | 🟢 | Devam — %5 tamamlandı |
-| 2 | KMS Mevzuat | ✅ Var | 🟢 | Devam — %0 tamamlandı |
-| 3 | mevzuatgov | ✅ Var | 🟢 | Devam — kısmen indirildi |
-| 4 | Rekabet Kurumu | ✅ Var | 🟢 | Test edilmedi — çalıştır |
-| 5 | **KVKK** | ❌ Yaz | 🟢 Kolay | Hemen |
-| 6 | **Sayıştay** | ❌ Yaz | 🟡 Orta | Faz 2 başı |
-| 7 | **Uyuşmazlık Mahkemesi** | ❌ Yaz | 🟢 Kolay | Faz 2 başı |
-| 8 | **KİK** | ❌ Yaz | 🟠 Zor | Faz 2 |
-| 9 | **Sigorta Tahkim** | ❌ Yaz | 🟡 Orta | Faz 2 |
-| 10 | **BDDK** | ❌ Yaz | 🟡 Orta | Faz 2 |
-| 11 | **MASAK** | ❌ Yaz | 🟡 Orta | Faz 2 |
-| 12 | **RTÜK** | ❌ Yaz | 🟡 Orta | Faz 2 |
-| 13 | **SPK** | ❌ Yaz | 🟡 Orta | Faz 2 |
-| 14 | **EPDK** | ❌ Yaz | 🟡 Orta | Faz 2 |
-| 15 | **TİHEK + Ombudsman** | ❌ Yaz | 🟢 Kolay | Faz 2 |
-| 16 | **YSK** | ❌ Yaz | 🟡 Orta | Faz 2 |
-| 17 | **HSK** | ❌ Yaz | 🟡 Orta | Faz 2-3 |
-| 18 | **Resmî Gazete** | ❌ Yaz | 🟢 Kolay | Faz 2 (KMS sonrası) |
-| 19 | **TBMM Açık Veri** | ❌ Yaz | 🟢 Kolay | Faz 2-3 |
-| 20 | **TBB Hakem Heyeti** | ❌ Yaz | 🟠 Zor | Faz 2-3 |
-| 21 | **ISTAC + TFF Tahkim** | ❌ Yaz | 🟡 Orta | Faz 3 |
-| 22 | **Danıştay** | ❌ Yaz | 🟠 Zor | Faz 2-3 (reCaptcha) |
-| 23 | **Yargıtay** | ❌ Yaz | 🔴 Çok Zor | Faz 3 (Danıştay sonrası) |
-| — | **UYAP Emsal** | ⛔ Bekle | 🔴 Çok Zor | Bakanlık protokolü sonrası |
+Bu siralama sadece "hemen yaz" listesi degil, sistem etkisine gore duzenlenmistir.
+
+| Sira | Kaynak | Durum | Teknik Zorluk | Gerekce |
+|---:|---|---|---|---|
+| 1 | AYM Norm | `validated` | Dusuk | Graph ve temporal etki en yuksek |
+| 2 | KMS | `implemented` | Dusuk-orta | Ana mevzuat corpus'u |
+| 3 | mevzuatgov | `validated` | Dusuk-orta | Konsolide metin kalitesi |
+| 4 | Rekabet | `implemented` | Dusuk | Ilk kapsamli run ile hizla deger uretir |
+| 5 | KVKK | `implemented` | Dusuk | Dusuk asili meyve, yuksek ticari deger; ilk production baseline siradaki adim |
+| 6 | Sayistay | `planned` | Orta | Kamu hukuku ve ihale acisindan degerli |
+| 7 | Uyusmazlik Mahkemesi | `planned` | Dusuk-orta | Temiz hedef, hizli kazanim |
+| 8 | KIK | `planned` | Orta-yuksek | Ihale hukuku acisindan kritik |
+| 9 | Sigorta Tahkim | `planned` | Orta | Tazminat ve nicel hukuk kullanimi icin degerli |
+| 10 | BDDK | `planned` | Orta | Finans regule alan kararlari |
+| 11 | MASAK | `planned` | Orta | OCR ve kurum esleme riski var |
+| 12 | RTUK | `planned` | Orta | Medya ve internet yayin hukuku |
+| 13 | SPK | `planned` | Orta | Sermaye piyasasi hukuku degeri yuksek |
+| 14 | EPDK | `planned` | Orta | Regule enerji sektoru icin degerli |
+| 15 | TIHEK / Ombudsman | `planned` | Dusuk-orta | Ayrimcilik ve idare hukuku verisi |
+| 16 | YSK | `planned` | Orta | Secim hukuku odagi |
+| 17 | HSK | `planned` | Orta | Ikincil oncelik |
+| 18 | Resmi Gazete | `planned` | Dusuk-orta | Temporal kaliteyi sertlestirir |
+| 19 | TBMM Acik Veri | `planned` | Dusuk | Yasama sureci baglami |
+| 20 | TBB Hakem Heyeti | `planned` | Yuksek | Javascript agirlikli erisim |
+| 21 | ISTAC / TFF Tahkim | `planned` | Orta | Niche ama degerli |
+| 22 | Danistay | `planned` | Yuksek | Teknik erisim zorlugu daha yuksek |
+| 23 | Yargitay | `planned` | Cok yuksek | En zor acquisition katmani |
+| - | UYAP Emsal | `blocked` | Cok yuksek | Kurumsal protokol sonrasi |
 
 ---
 
-## Bölüm 8 — DETSİS Kapsam Özeti
+## DETSIS Kapsam Ozeti
 
-Aşağıdaki kurumların **mevzuatı** KAYSİS/KMS scraper ile kapsanmaktadır.
-**Kararları** için ayrı scraper gereklidir.
+Asagidaki kurumlarin mevzuati buyuk olcude KMS hattindan gelir. Karar arsivleri ise ayri source olarak ele alinmalidir.
 
-| Kurum | DETSİS Kaydı | Mevzuat | Karar Scraper |
+| Kurum | DETSIS / Kurum Evreni | Mevzuat Hatti | Karar Hatti |
 |---|---|---|---|
-| Yargıtay | ✅ | KMS ile gelir | ❌ Yazılmadı |
-| Danıştay | ✅ | KMS ile gelir | ❌ Yazılmadı |
-| Sayıştay | ✅ | KMS ile gelir | ❌ Yazılmadı |
-| Uyuşmazlık Mahkemesi | ✅ | KMS ile gelir | ❌ Yazılmadı |
-| KVKK | ✅ | KMS ile gelir | ❌ Yazılmadı |
-| KİK | ✅ | KMS ile gelir | ❌ Yazılmadı |
-| SPK | ✅ | KMS ile gelir | ❌ Yazılmadı |
-| BDDK | ✅ | KMS ile gelir | ❌ Yazılmadı |
-| RTÜK | ✅ | KMS ile gelir | ❌ Yazılmadı |
-| EPDK | ✅ | KMS ile gelir | ❌ Yazılmadı |
-| TİHEK | ✅ | KMS ile gelir | ❌ Yazılmadı |
-| YSK | ✅ | KMS ile gelir | ❌ Yazılmadı |
-| HSK | ✅ | KMS ile gelir | ❌ Yazılmadı |
-| TBMM | ✅ | KMS ile gelir | ❌ Yazılmadı |
-| Rekabet Kurumu | ✅ | KMS ile gelir | ✅ Var (test bekleniyor) |
-| AYM | ✅ | KMS ile gelir | ✅ Var (norm + siyasi parti) |
-| **MASAK** | ❌ **DETSİS'te yok** | Ayrı gerekir | ❌ Yazılmadı |
+| Yargitay | Var | KMS | Ayrı scraper gerekli |
+| Danistay | Var | KMS | Ayrı scraper gerekli |
+| Sayistay | Var | KMS | Ayrı scraper gerekli |
+| Uyusmazlik Mahkemesi | Var | KMS | Ayrı scraper gerekli |
+| KVKK | Var | KMS | `kvkk` mevcut |
+| KIK | Var | KMS | Ayrı scraper gerekli |
+| SPK | Var | KMS | Ayrı scraper gerekli |
+| BDDK | Var | KMS | Ayrı scraper gerekli |
+| RTUK | Var | KMS | Ayrı scraper gerekli |
+| EPDK | Var | KMS | Ayrı scraper gerekli |
+| TIHEK | Var | KMS | Ayrı scraper gerekli |
+| YSK | Var | KMS | Ayrı scraper gerekli |
+| HSK | Var | KMS | Ayrı scraper gerekli |
+| TBMM | Var | KMS | Ayrı scraper gerekli |
+| Rekabet Kurumu | Var | KMS | `rekabet` mevcut |
+| AYM | Var | KMS | `aym_norm` ve `aym_siyasi_parti` mevcut |
+| MASAK | Esleme dogrulanmali | Ayrica ele alinmali | Ayrı scraper gerekli |
 
 ---
 
-*İlgili belgeler:*
-- `docs/analysis/emsal_karar_kaynaklari.md` — Karar kaynakları stratejik haritası
-- `docs/analysis/mulga_temporal_cozum.md` — Mülga/yürürlük tespiti ve Resmî Gazete tasarımı
-- `docs/architecture/hukuk_veri_mimarisi.md` — 71 kaynak detaylı tablo
-- `docs/architecture/platform.md` — Sistem mimarisi ve faz planı
+## Dokuman Kurallari
+
+Bu belge guncellenirken:
+- repo'daki aktif source seti `specter/source_registry.py` ile kontrol edilir
+- durum alanlari yalnizca standart durum modelinden secilir
+- kapsam, veri hacmi ve operasyonel notlar durum yerine yazilmaz
+- teknik bypass ayrintilari master belgeye konmaz
+
+---
+
+## Ilgili Belgeler
+
+- `docs/analysis/emsal_karar_kaynaklari.md`
+- `docs/analysis/mulga_temporal_cozum.md`
+- `docs/architecture/hukuk_veri_mimarisi.md`
+- `docs/architecture/platform.md`
