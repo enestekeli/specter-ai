@@ -1,0 +1,15 @@
+{
+  "generated_at": "2026-04-05T03:33:13.645624",
+  "kurum_total": 1,
+  "discovered_doc_total": 176,
+  "unique_doc_total": 176,
+  "processed_total": 1,
+  "downloaded_total": 1,
+  "skipped_existing_total": 0,
+  "parse_error_total": 0,
+  "interrupted": false,
+  "by_extension": {
+    ".pdf": 1
+  },
+  "output_root": "C:\\Users\\Windows\\Desktop\\Projeler\\Specter.ai\\data\\raw\\detsis_kaysis"
+}

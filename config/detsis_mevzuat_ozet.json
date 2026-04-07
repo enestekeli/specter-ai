@@ -1,0 +1,130 @@
+{
+  "generated_at": "2026-04-05T03:33:10.799566",
+  "source_file": "C:\\Users\\Windows\\Desktop\\Projeler\\Specter.ai\\config\\detsis_master_kurumlar.json",
+  "kurum_total": 1952,
+  "mevzuatli_kurum": 555,
+  "mevzuatsiz_kurum": 1397,
+  "hata": 0,
+  "toplam_mevzuat_satiri": 50738,
+  "preset_summary": {
+    "bagimsiz_duzenleyici": {
+      "kurum_total": 4,
+      "mevzuatli_kurum": 2,
+      "mevzuatsiz_kurum": 2,
+      "hata": 0,
+      "toplam_mevzuat_satiri": 128
+    },
+    "bagli_kurulus_all": {
+      "kurum_total": 75,
+      "mevzuatli_kurum": 55,
+      "mevzuatsiz_kurum": 20,
+      "hata": 0,
+      "toplam_mevzuat_satiri": 3656
+    },
+    "bakanlik": {
+      "kurum_total": 17,
+      "mevzuatli_kurum": 17,
+      "mevzuatsiz_kurum": 0,
+      "hata": 0,
+      "toplam_mevzuat_satiri": 11577
+    },
+    "belediye_all": {
+      "kurum_total": 1407,
+      "mevzuatli_kurum": 153,
+      "mevzuatsiz_kurum": 1254,
+      "hata": 0,
+      "toplam_mevzuat_satiri": 3959
+    },
+    "cumhurbaskanligi": {
+      "kurum_total": 1,
+      "mevzuatli_kurum": 1,
+      "mevzuatsiz_kurum": 0,
+      "hata": 0,
+      "toplam_mevzuat_satiri": 156
+    },
+    "il_ozel_idaresi": {
+      "kurum_total": 51,
+      "mevzuatli_kurum": 14,
+      "mevzuatsiz_kurum": 37,
+      "hata": 0,
+      "toplam_mevzuat_satiri": 126
+    },
+    "ilgili_kurulus_all": {
+      "kurum_total": 42,
+      "mevzuatli_kurum": 39,
+      "mevzuatsiz_kurum": 3,
+      "hata": 0,
+      "toplam_mevzuat_satiri": 3869
+    },
+    "iliskili_kurulus_all": {
+      "kurum_total": 11,
+      "mevzuatli_kurum": 11,
+      "mevzuatsiz_kurum": 0,
+      "hata": 0,
+      "toplam_mevzuat_satiri": 1550
+    },
+    "koordine_kurulus_all": {
+      "kurum_total": 59,
+      "mevzuatli_kurum": 37,
+      "mevzuatsiz_kurum": 22,
+      "hata": 0,
+      "toplam_mevzuat_satiri": 1817
+    },
+    "mahalli_idareye_bagli_kurulus_all": {
+      "kurum_total": 33,
+      "mevzuatli_kurum": 10,
+      "mevzuatsiz_kurum": 23,
+      "hata": 0,
+      "toplam_mevzuat_satiri": 272
+    },
+    "mulki_idareye_bagli_kurulus": {
+      "kurum_total": 30,
+      "mevzuatli_kurum": 0,
+      "mevzuatsiz_kurum": 30,
+      "hata": 0,
+      "toplam_mevzuat_satiri": 0
+    },
+    "ozellestirme_kapsamindaki_kurulus": {
+      "kurum_total": 3,
+      "mevzuatli_kurum": 2,
+      "mevzuatsiz_kurum": 1,
+      "hata": 0,
+      "toplam_mevzuat_satiri": 11
+    },
+    "tasfiye_halindeki_kurulus": {
+      "kurum_total": 1,
+      "mevzuatli_kurum": 0,
+      "mevzuatsiz_kurum": 1,
+      "hata": 0,
+      "toplam_mevzuat_satiri": 0
+    },
+    "tbmm_baskanligi": {
+      "kurum_total": 1,
+      "mevzuatli_kurum": 1,
+      "mevzuatsiz_kurum": 0,
+      "hata": 0,
+      "toplam_mevzuat_satiri": 20
+    },
+    "yuksek_yargi_kurulusu": {
+      "kurum_total": 6,
+      "mevzuatli_kurum": 5,
+      "mevzuatsiz_kurum": 1,
+      "hata": 0,
+      "toplam_mevzuat_satiri": 62
+    },
+    "yuksekogretim_kurulu": {
+      "kurum_total": 1,
+      "mevzuatli_kurum": 1,
+      "mevzuatsiz_kurum": 0,
+      "hata": 0,
+      "toplam_mevzuat_satiri": 98
+    },
+    "yuksekogretim_kurumu_all": {
+      "kurum_total": 211,
+      "mevzuatli_kurum": 208,
+      "mevzuatsiz_kurum": 3,
+      "hata": 0,
+      "toplam_mevzuat_satiri": 23535
+    }
+  }
+}

@@ -45,7 +45,13 @@ ROOT_DIR = Path(__file__).resolve().parents[2]
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-from specter.core import build_manifest_index, ensure_jsonl_artifact, write_json_artifact, write_run_summary
+from specter.core import (
+    build_manifest_index,
+    detect_download_extension,
+    ensure_jsonl_artifact,
+    write_json_artifact,
+    write_run_summary,
+)
 
 # ─── Konfigürasyon ────────────────────────────────────────────────────────────
 
@@ -521,22 +527,25 @@ async def stream_download(
     dest: Path,
     check_pdf: bool = False,
     validate_fn=None,
-) -> tuple[int, str] | None:
+) -> tuple[int, str, str, str] | None:
     """
     URL'yi chunk'lar halinde dest'e yaz; SHA-256'yı aynı anda hesapla.
     İlk chunk kontrolü başarısız → None döner (dest silinir).
-    Returns: (total_bytes, hex_digest) veya None.
+    Returns: (total_bytes, hex_digest, detected_ext, content_type) veya None.
     """
     h       = hashlib.sha256()
     total   = 0
     first   = True
     first_bytes: bytes | None = None
+    detected_ext = ".bin"
+    content_type = ""
 
     dest.parent.mkdir(parents=True, exist_ok=True)
     try:
         async with session.get(url, timeout=TIMEOUT) as r:
             if r.status != 200:
                 return None
+            content_type = r.headers.get("Content-Type", "")
             async with aiofiles.open(dest, "wb") as fh:
                 async for chunk in r.content.iter_chunked(65536):
                     if not chunk:
@@ -544,6 +553,7 @@ async def stream_download(
                     if first:
                         first = False
                         first_bytes = chunk[:512]
+                        detected_ext = detect_download_extension(first_bytes, content_type, url)
                         if check_pdf and not validate_pdf(chunk):
                             return None
                         if validate_fn and not validate_fn(chunk):
@@ -558,7 +568,7 @@ async def stream_download(
     if total == 0:
         dest.unlink(missing_ok=True)
         return None
-    return total, h.hexdigest()
+    return total, h.hexdigest(), detected_ext, content_type
 
 
 # ─── Browse Sayfası ───────────────────────────────────────────────────────────
@@ -808,12 +818,14 @@ async def download_doc(
     if dry_run:
         return {"doc_id": doc_id, "status": "dry_run", "format": "-", "bytes": 0}
 
-    pdf_path  = out_dir / f"{tur}_{tertip}_{no}.pdf"
-    doc_path  = out_dir / f"{tur}_{tertip}_{no}.doc"
+    file_stem = f"{tur}_{tertip}_{no}"
+    pdf_path  = out_dir / f"{file_stem}.pdf"
+    doc_path  = out_dir / f"{file_stem}.doc"
     txt_path  = out_dir / f"{tur}_{tertip}_{no}.txt"
     meta_path = out_dir / f"meta_{tur}_{tertip}_{no}.json"
     existing_path: Path | None = None
-    for existing in (pdf_path, doc_path, txt_path):
+    for suffix in (".pdf", ".doc", ".docx", ".json", ".html", ".bin", ".txt"):
+        existing = out_dir / f"{file_stem}{suffix}"
         if existing.exists() and existing.stat().st_size > 0:
             existing_path = existing
             break
@@ -833,9 +845,20 @@ async def download_doc(
         part    = Path(str(pdf_path) + ".part")
         result  = await stream_download(session, pdf_url, part, check_pdf=True)
         if result is not None:
-            total_bytes, digest = result
-            fmt      = "pdf"
-            out_path = pdf_path
+            total_bytes, digest, detected_ext, _content_type = result
+            fmt      = detected_ext.lstrip(".")
+            out_path = out_dir / f"{file_stem}{detected_ext}"
+            if part != Path(str(out_path) + ".part"):
+                part.unlink(missing_ok=True)
+                part = Path(str(out_path) + ".part")
+                # re-download into the correct extension path
+                result = await stream_download(session, pdf_url, part, check_pdf=True)
+                if result is None:
+                    part = None
+                else:
+                    total_bytes, digest, detected_ext, _content_type = result
+                    fmt = detected_ext.lstrip(".")
+                    out_path = out_dir / f"{file_stem}{detected_ext}"
         else:
             part.unlink(missing_ok=True)
             part = None
@@ -847,9 +870,19 @@ async def download_doc(
             result  = await stream_download(session, doc_url, part,
                                             check_pdf=False, validate_fn=validate_doc)
             if result is not None:
-                total_bytes, digest = result
-                fmt      = "doc"
-                out_path = doc_path
+                total_bytes, digest, detected_ext, _content_type = result
+                fmt      = detected_ext.lstrip(".")
+                out_path = out_dir / f"{file_stem}{detected_ext}"
+                if part != Path(str(out_path) + ".part"):
+                    part.unlink(missing_ok=True)
+                    part = Path(str(out_path) + ".part")
+                    result = await stream_download(session, doc_url, part, check_pdf=False, validate_fn=validate_doc)
+                    if result is None:
+                        part = None
+                    else:
+                        total_bytes, digest, detected_ext, _content_type = result
+                        fmt = detected_ext.lstrip(".")
+                        out_path = out_dir / f"{file_stem}{detected_ext}"
             else:
                 part.unlink(missing_ok=True)
                 part = None
@@ -859,7 +892,7 @@ async def download_doc(
             d_url   = doc["direct_url"]
             d_ext_m = _DIRECT_EXT_RE.search(d_url)
             d_ext   = d_ext_m.group(1).lower() if d_ext_m else "pdf"
-            d_path  = pdf_path if d_ext == "pdf" else doc_path
+            d_path  = out_dir / f"{file_stem}.{d_ext}"
             part    = Path(str(d_path) + ".part")
             result  = await stream_download(
                 session, d_url, part,
@@ -867,9 +900,23 @@ async def download_doc(
                 validate_fn=None if d_ext == "pdf" else validate_doc,
             )
             if result is not None:
-                total_bytes, digest = result
-                fmt      = d_ext
-                out_path = d_path
+                total_bytes, digest, detected_ext, _content_type = result
+                fmt      = detected_ext.lstrip(".")
+                out_path = out_dir / f"{file_stem}{detected_ext}"
+                if part != Path(str(out_path) + ".part"):
+                    part.unlink(missing_ok=True)
+                    part = Path(str(out_path) + ".part")
+                    result = await stream_download(
+                        session, d_url, part,
+                        check_pdf=(d_ext == "pdf"),
+                        validate_fn=None if d_ext == "pdf" else validate_doc,
+                    )
+                    if result is None:
+                        part = None
+                    else:
+                        total_bytes, digest, detected_ext, _content_type = result
+                        fmt = detected_ext.lstrip(".")
+                        out_path = out_dir / f"{file_stem}{detected_ext}"
             else:
                 part.unlink(missing_ok=True)
                 part = None
@@ -886,10 +933,23 @@ async def download_doc(
                     validate_fn=None if bl_ext == "pdf" else validate_doc,
                 )
                 if result is not None:
-                    total_bytes, digest = result
-                    fmt      = bl_ext
-                    out_path = bl_path
-                    part     = bl_part
+                    total_bytes, digest, detected_ext, _content_type = result
+                    fmt      = detected_ext.lstrip(".")
+                    out_path = out_dir / f"{file_stem}{detected_ext}"
+                    if bl_part != Path(str(out_path) + ".part"):
+                        bl_part.unlink(missing_ok=True)
+                        bl_part = Path(str(out_path) + ".part")
+                        result = await stream_download(
+                            session, bl_url, bl_part,
+                            check_pdf=(bl_ext == "pdf"),
+                            validate_fn=None if bl_ext == "pdf" else validate_doc,
+                        )
+                        if result is None:
+                            continue
+                        total_bytes, digest, detected_ext, _content_type = result
+                        fmt = detected_ext.lstrip(".")
+                        out_path = out_dir / f"{file_stem}{detected_ext}"
+                    part = bl_part
                     break
                 bl_part.unlink(missing_ok=True)
 

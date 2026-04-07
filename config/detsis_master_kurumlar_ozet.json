@@ -1,0 +1,326 @@
+{
+  "generated_at": "2026-04-05T03:23:56.935719",
+  "official_totals": {
+    "toplamBirimSayisi": 362533,
+    "toplamAnaKurumBirimSayisi": 1952
+  },
+  "preset_order": [
+    "cumhurbaskanligi",
+    "tbmm_baskanligi",
+    "bakanlik",
+    "bagimsiz_duzenleyici",
+    "yuksekogretim_kurulu",
+    "yuksek_yargi_kurulusu",
+    "yuksekogretim_kurumu_all",
+    "bagli_kurulus_all",
+    "ilgili_kurulus_all",
+    "iliskili_kurulus_all",
+    "koordine_kurulus_all",
+    "mulki_idareye_bagli_kurulus",
+    "mahalli_idareye_bagli_kurulus_all",
+    "il_ozel_idaresi",
+    "ozellestirme_kapsamindaki_kurulus",
+    "tasfiye_halindeki_kurulus",
+    "belediye_all"
+  ],
+  "preset_count": 17,
+  "master_total": 1952,
+  "preset_summaries": [
+    {
+      "preset": "cumhurbaskanligi",
+      "slug": "cumhurbaskanligi",
+      "kategori_id": 17,
+      "statu_ids": [
+        313
+      ],
+      "ozellikli_tur_ids": null,
+      "name_contains": null,
+      "api_total": 1,
+      "collected_total": 1,
+      "master_added": 1,
+      "master_updated": 0,
+      "master_skipped": 0,
+      "master_running_total": 1
+    },
+    {
+      "preset": "tbmm_baskanligi",
+      "slug": "tbmm_baskanligi",
+      "kategori_id": 16,
+      "statu_ids": [
+        201
+      ],
+      "ozellikli_tur_ids": null,
+      "name_contains": null,
+      "api_total": 1,
+      "collected_total": 1,
+      "master_added": 1,
+      "master_updated": 0,
+      "master_skipped": 0,
+      "master_running_total": 2
+    },
+    {
+      "preset": "bakanlik",
+      "slug": "bakanliklar",
+      "kategori_id": 19,
+      "statu_ids": [
+        315
+      ],
+      "ozellikli_tur_ids": null,
+      "name_contains": null,
+      "api_total": 17,
+      "collected_total": 17,
+      "master_added": 17,
+      "master_updated": 0,
+      "master_skipped": 0,
+      "master_running_total": 19
+    },
+    {
+      "preset": "bagimsiz_duzenleyici",
+      "slug": "bagimsiz_duzenleyici_kuruluslar",
+      "kategori_id": 210,
+      "statu_ids": [
+        44
+      ],
+      "ozellikli_tur_ids": null,
+      "name_contains": null,
+      "api_total": 4,
+      "collected_total": 4,
+      "master_added": 4,
+      "master_updated": 0,
+      "master_skipped": 0,
+      "master_running_total": 23
+    },
+    {
+      "preset": "yuksekogretim_kurulu",
+      "slug": "yuksekogretim_kurulu",
+      "kategori_id": 210,
+      "statu_ids": [
+        44
+      ],
+      "ozellikli_tur_ids": null,
+      "name_contains": "Yükseköğretim Kurulu Başkanlığı",
+      "api_total": 4,
+      "collected_total": 1,
+      "master_added": 0,
+      "master_updated": 1,
+      "master_skipped": 0,
+      "master_running_total": 23
+    },
+    {
+      "preset": "yuksek_yargi_kurulusu",
+      "slug": "yuksek_yargi_kuruluslari",
+      "kategori_id": 125,
+      "statu_ids": [
+        44
+      ],
+      "ozellikli_tur_ids": null,
+      "name_contains": null,
+      "api_total": 6,
+      "collected_total": 6,
+      "master_added": 6,
+      "master_updated": 0,
+      "master_skipped": 0,
+      "master_running_total": 29
+    },
+    {
+      "preset": "yuksekogretim_kurumu_all",
+      "slug": "yuksekogretim_kurumlari_all",
+      "kategori_id": 132,
+      "statu_ids": [
+        44,
+        48,
+        72
+      ],
+      "ozellikli_tur_ids": null,
+      "name_contains": null,
+      "api_total": 211,
+      "collected_total": 211,
+      "master_added": 211,
+      "master_updated": 0,
+      "master_skipped": 0,
+      "master_running_total": 240
+    },
+    {
+      "preset": "bagli_kurulus_all",
+      "slug": "bagli_kuruluslar_all",
+      "kategori_id": 127,
+      "statu_ids": [
+        44,
+        43,
+        45,
+        47,
+        48,
+        49
+      ],
+      "ozellikli_tur_ids": null,
+      "name_contains": null,
+      "api_total": 75,
+      "collected_total": 75,
+      "master_added": 75,
+      "master_updated": 0,
+      "master_skipped": 0,
+      "master_running_total": 315
+    },
+    {
+      "preset": "ilgili_kurulus_all",
+      "slug": "ilgili_kuruluslar_all",
+      "kategori_id": 128,
+      "statu_ids": [
+        44,
+        43,
+        45,
+        47,
+        48
+      ],
+      "ozellikli_tur_ids": null,
+      "name_contains": null,
+      "api_total": 42,
+      "collected_total": 42,
+      "master_added": 42,
+      "master_updated": 0,
+      "master_skipped": 0,
+      "master_running_total": 357
+    },
+    {
+      "preset": "iliskili_kurulus_all",
+      "slug": "iliskili_kuruluslar_all",
+      "kategori_id": 129,
+      "statu_ids": [
+        44,
+        43,
+        45,
+        48
+      ],
+      "ozellikli_tur_ids": null,
+      "name_contains": null,
+      "api_total": 11,
+      "collected_total": 11,
+      "master_added": 11,
+      "master_updated": 0,
+      "master_skipped": 0,
+      "master_running_total": 368
+    },
+    {
+      "preset": "koordine_kurulus_all",
+      "slug": "koordine_kuruluslar_all",
+      "kategori_id": 131,
+      "statu_ids": [
+        44,
+        43,
+        45,
+        48
+      ],
+      "ozellikli_tur_ids": null,
+      "name_contains": null,
+      "api_total": 59,
+      "collected_total": 59,
+      "master_added": 59,
+      "master_updated": 0,
+      "master_skipped": 0,
+      "master_running_total": 427
+    },
+    {
+      "preset": "mulki_idareye_bagli_kurulus",
+      "slug": "mulki_idareye_bagli_kuruluslar",
+      "kategori_id": 221,
+      "statu_ids": [
+        44
+      ],
+      "ozellikli_tur_ids": null,
+      "name_contains": null,
+      "api_total": 30,
+      "collected_total": 30,
+      "master_added": 30,
+      "master_updated": 0,
+      "master_skipped": 0,
+      "master_running_total": 457
+    },
+    {
+      "preset": "mahalli_idareye_bagli_kurulus_all",
+      "slug": "mahalli_idareye_bagli_kuruluslar_all",
+      "kategori_id": 202,
+      "statu_ids": [
+        43,
+        48
+      ],
+      "ozellikli_tur_ids": null,
+      "name_contains": null,
+      "api_total": 33,
+      "collected_total": 33,
+      "master_added": 33,
+      "master_updated": 0,
+      "master_skipped": 0,
+      "master_running_total": 490
+    },
+    {
+      "preset": "il_ozel_idaresi",
+      "slug": "il_ozel_idaresi",
+      "kategori_id": 205,
+      "statu_ids": [
+        326
+      ],
+      "ozellikli_tur_ids": null,
+      "name_contains": null,
+      "api_total": 51,
+      "collected_total": 51,
+      "master_added": 51,
+      "master_updated": 0,
+      "master_skipped": 0,
+      "master_running_total": 541
+    },
+    {
+      "preset": "ozellestirme_kapsamindaki_kurulus",
+      "slug": "ozellestirme_kapsamindaki_kuruluslar",
+      "kategori_id": 136,
+      "statu_ids": [
+        43
+      ],
+      "ozellikli_tur_ids": null,
+      "name_contains": null,
+      "api_total": 3,
+      "collected_total": 3,
+      "master_added": 3,
+      "master_updated": 0,
+      "master_skipped": 0,
+      "master_running_total": 544
+    },
+    {
+      "preset": "tasfiye_halindeki_kurulus",
+      "slug": "tasfiye_halindeki_kuruluslar",
+      "kategori_id": 223,
+      "statu_ids": [
+        43
+      ],
+      "ozellikli_tur_ids": null,
+      "name_contains": null,
+      "api_total": 1,
+      "collected_total": 1,
+      "master_added": 1,
+      "master_updated": 0,
+      "master_skipped": 0,
+      "master_running_total": 545
+    },
+    {
+      "preset": "belediye_all",
+      "slug": "belediyeler_all",
+      "kategori_id": 204,
+      "statu_ids": [
+        74
+      ],
+      "ozellikli_tur_ids": [
+        299,
+        300,
+        301,
+        302
+      ],
+      "name_contains": null,
+      "api_total": 1407,
+      "collected_total": 1407,
+      "master_added": 1407,
+      "master_updated": 0,
+      "master_skipped": 0,
+      "master_running_total": 1952
+    }
+  ],
+  "clean_removed_count": 0
+}

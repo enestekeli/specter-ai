@@ -131,6 +131,12 @@ Paralellik: TASK-002, TASK-004, TASK-005 ile paralel.
 Efor      : S
 ```
 
+**Guncel not (2026-04-07):** `specter/core/file_types.py` ile belge uzantisi
+tespiti core seviyesine alindi. Bu helper su an `aihm`, `aym_norm`,
+`aym_siyasi_parti`, `detsis`, `rekabet` ve `mevzuatgov` tarafinda aktif.
+Ortak destek matrisi: `.pdf`, `.doc`, `.docx`, `.json`, `.html`,
+fallback `.bin`.
+
 ---
 
 ### TASK-004 ✅ | Atomic I/O audit

@@ -167,6 +167,7 @@ specter/
   core/
     http.py           # session builder, retry, backoff (sync/requests)
     atomic_io.py      # crash-safe .part → .replace() yazım
+    file_types.py     # içerik/content-type/url bazlı uzantı tespiti
     hash_registry.py  # SHA-256, dual-index, duplicate + değişiklik tespiti
     checkpoint.py     # process state (hangi sayfa, hangi run)
     removed_registry.py  # JSONL event log
@@ -181,6 +182,7 @@ specter/
 - session builder
 - safe request / retry / backoff
 - atomic JSON/JSONL write
+- dosya uzantısı / format tespiti
 - hash registry
 - checkpoint
 - coverage report
@@ -195,9 +197,27 @@ Canonical seçim dosya bazında değil, modül bazında yapılacak.
 Başlangıç önerisi:
 - `http.py`: `kaysis_common.py` + AİHM/AYM retry mantığının birleşimi
 - `hash_registry.py`: `mevzuat_downloader.py` / AİHM / AYM ortak familyasından temizlenmiş sürüm
+- `file_types.py`: DETSIS belge tespit mantığından genellenmiş sürüm
 - `coverage.py`: `mevzuat_downloader.py` referans alınarak
 - `removed_registry.py`: `mevzuat_downloader.py` + `mevzuatgov.py`
 - `atomic_io.py`: mevzuat tarafındaki crash-safe yazım mantığı
+
+**Guncel durum (2026-04-07):** `specter/core/file_types.py` aktif.
+Bu helper şu source’larda kullanılıyor:
+- `sources/aihm/aihm_downloader.py`
+- `sources/aym/aym_norm_downloader.py`
+- `sources/aym/aym_siyasi_parti_downloader.py`
+- `sources/detsis/detsis_kaysis_pipeline.py`
+- `sources/rekabet/rekabet_kararlari_downloader.py`
+- `sources/mevzuatgov/mevzuatgov.py`
+
+Ortak format matrisi:
+- `.pdf`
+- `.doc`
+- `.docx`
+- `.json`
+- `.html`
+- fallback `.bin`
 
 ---
 

@@ -1,0 +1,90 @@
+from __future__ import annotations
+
+from dataclasses import dataclass
+from pathlib import Path
+
+
+ROOT_DIR = Path(__file__).resolve().parents[1]
+
+
+@dataclass(frozen=True, slots=True)
+class SourceConfig:
+    key: str
+    script_path: Path
+    output_subdir: str
+    supports_dry_run: bool
+    supports_limit: bool
+    timeout_seconds: int
+    default_passthrough: tuple[str, ...] = ()
+
+
+SOURCE_CONFIGS: dict[str, SourceConfig] = {
+    "kms": SourceConfig(
+        key="kms",
+        script_path=ROOT_DIR / "sources" / "kms" / "mevzuat_downloader.py",
+        output_subdir="mevzuat",
+        supports_dry_run=True,
+        supports_limit=True,
+        timeout_seconds=1800,
+    ),
+    "aihm": SourceConfig(
+        key="aihm",
+        script_path=ROOT_DIR / "sources" / "aihm" / "aihm_downloader.py",
+        output_subdir="aihm_turkiye_kararlari",
+        supports_dry_run=False,
+        supports_limit=True,
+        timeout_seconds=1800,
+    ),
+    "aym_norm": SourceConfig(
+        key="aym_norm",
+        script_path=ROOT_DIR / "sources" / "aym" / "aym_norm_downloader.py",
+        output_subdir="aym_norm_kararlar",
+        supports_dry_run=False,
+        supports_limit=True,
+        timeout_seconds=1800,
+    ),
+    "aym_siyasi_parti": SourceConfig(
+        key="aym_siyasi_parti",
+        script_path=ROOT_DIR / "sources" / "aym" / "aym_siyasi_parti_downloader.py",
+        output_subdir="aym_siyasi_parti_kararlari",
+        supports_dry_run=False,
+        supports_limit=True,
+        timeout_seconds=1800,
+    ),
+    "detsis": SourceConfig(
+        key="detsis",
+        script_path=ROOT_DIR / "sources" / "detsis" / "detsis_kaysis_pipeline.py",
+        output_subdir="detsis_kaysis",
+        supports_dry_run=False,
+        supports_limit=False,
+        timeout_seconds=2400,
+        default_passthrough=("run-all",),
+    ),
+    "rekabet": SourceConfig(
+        key="rekabet",
+        script_path=ROOT_DIR / "sources" / "rekabet" / "rekabet_kararlari_downloader.py",
+        output_subdir="rekabet_kurumu_kararlari",
+        supports_dry_run=True,
+        supports_limit=True,
+        timeout_seconds=1800,
+    ),
+    "mevzuatgov": SourceConfig(
+        key="mevzuatgov",
+        script_path=ROOT_DIR / "sources" / "mevzuatgov" / "mevzuatgov.py",
+        output_subdir="mevzuatgov",
+        supports_dry_run=True,
+        supports_limit=False,
+        timeout_seconds=2400,
+    ),
+}
+
+
+def get_source_config(source: str) -> SourceConfig:
+    try:
+        return SOURCE_CONFIGS[source]
+    except KeyError as exc:
+        raise ValueError(f"Unknown source: {source}") from exc
+
+
+def source_keys() -> list[str]:
+    return sorted(SOURCE_CONFIGS.keys())

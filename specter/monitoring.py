@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import time
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -9,6 +10,8 @@ from urllib import request
 
 DEFAULT_ERROR_RATE_THRESHOLD = 0.05
 DEFAULT_COVERAGE_DROP_THRESHOLD = 0.05
+DEFAULT_WEBHOOK_RETRIES = 3
+DEFAULT_WEBHOOK_BACKOFF_SECONDS = 0.5
 
 
 def load_json_if_exists(path: Path) -> dict[str, Any] | None:
@@ -74,6 +77,30 @@ def format_alerts(alerts: list[dict[str, Any]]) -> str:
     )
 
 
+def post_webhook_with_retry(
+    target: str,
+    payload: dict[str, Any],
+    *,
+    timeout: int = 15,
+    max_retries: int = DEFAULT_WEBHOOK_RETRIES,
+    backoff_seconds: float = DEFAULT_WEBHOOK_BACKOFF_SECONDS,
+) -> None:
+    data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+    last_error: Exception | None = None
+    for attempt in range(max_retries):
+        try:
+            req = request.Request(target, data=data, headers={"Content-Type": "application/json"}, method="POST")
+            with request.urlopen(req, timeout=timeout):
+                return
+        except Exception as exc:
+            last_error = exc
+            if attempt == max_retries - 1:
+                break
+            time.sleep(backoff_seconds * (attempt + 1))
+    if last_error is not None:
+        raise last_error
+
+
 def dispatch_alerts(alerts: list[dict[str, Any]], *, mode: str, target: str | None = None) -> None:
     message = format_alerts(alerts)
     if mode == "stdout":
@@ -89,10 +116,8 @@ def dispatch_alerts(alerts: list[dict[str, Any]], *, mode: str, target: str | No
     if mode == "webhook":
         if not target:
             raise ValueError("--alert-target is required for webhook alerts")
-        data = json.dumps({"message": message, "alerts": alerts}, ensure_ascii=False).encode("utf-8")
-        req = request.Request(target, data=data, headers={"Content-Type": "application/json"}, method="POST")
-        with request.urlopen(req, timeout=15):
-            return
+        post_webhook_with_retry(target, {"message": message, "alerts": alerts})
+        return
     raise ValueError(f"Unknown alert mode: {mode}")
 
 
@@ -107,7 +132,7 @@ def evaluate_results(
     state = load_monitoring_state(state_path)
     previous_sources = state.get("sources", {})
     alerts: list[dict[str, Any]] = []
-    next_sources: dict[str, Any] = {}
+    next_sources: dict[str, Any] = dict(previous_sources)
     evaluated_sources: list[dict[str, Any]] = []
     generated_at = datetime.now().isoformat()
     first_run_sources: list[str] = []

@@ -152,6 +152,53 @@ def test_evaluate_results_marks_first_run_sources_without_coverage_drop(tmp_path
     assert payload["sources"][0]["baseline_initialized"] is False
 
 
+def test_evaluate_results_merges_existing_sources_in_state(tmp_path: Path):
+    state_path = tmp_path / "monitoring_state.json"
+    state_path.write_text(
+        json.dumps(
+            {
+                "sources": {
+                    "aihm": {"coverage_ratio": 0.9},
+                    "kms": {"coverage_ratio": 0.8},
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    source_dir = tmp_path / "data" / "raw" / "aihm"
+    source_dir.mkdir(parents=True)
+    (source_dir / "coverage_report.json").write_text(
+        json.dumps({"summary": {"expected_total": 10, "parsed_total": 10}}),
+        encoding="utf-8",
+    )
+    (source_dir / "errors.jsonl").write_text("", encoding="utf-8")
+
+    monitoring.evaluate_results(
+        [
+            {
+                "source": "aihm",
+                "status": "success",
+                "run_summary_path": str(source_dir / "run_summary.json"),
+                "source_run_summary": {
+                    "documents": {
+                        "downloaded_ok": 10,
+                        "skipped": 0,
+                        "duplicates": 0,
+                        "failed": 0,
+                    }
+                },
+            }
+        ],
+        state_path=state_path,
+        alert_log_path=tmp_path / "alerts.jsonl",
+    )
+
+    saved = json.loads(state_path.read_text(encoding="utf-8"))
+    assert "aihm" in saved["sources"]
+    assert "kms" in saved["sources"]
+
+
 def test_dispatch_alerts_file_writes_output(tmp_path: Path):
     target = tmp_path / "alert.txt"
     monitoring.dispatch_alerts(
@@ -161,3 +208,32 @@ def test_dispatch_alerts_file_writes_output(tmp_path: Path):
     )
 
     assert "coverage_drop_detected" in target.read_text(encoding="utf-8")
+
+
+def test_dispatch_alerts_webhook_retries(monkeypatch):
+    attempts = {"count": 0}
+
+    def fake_urlopen(req, timeout=15):
+        attempts["count"] += 1
+        if attempts["count"] < 3:
+            raise RuntimeError("temporary")
+
+        class DummyResponse:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, exc_type, exc, tb):
+                return False
+
+        return DummyResponse()
+
+    monkeypatch.setattr(monitoring.request, "urlopen", fake_urlopen)
+    monkeypatch.setattr(monitoring.time, "sleep", lambda *_args, **_kwargs: None)
+
+    monitoring.dispatch_alerts(
+        [{"level": "warning", "source": "aihm", "code": "coverage_drop_detected", "message": "drop"}],
+        mode="webhook",
+        target="https://example.invalid/webhook",
+    )
+
+    assert attempts["count"] == 3

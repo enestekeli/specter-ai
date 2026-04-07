@@ -55,3 +55,7 @@ def test_build_command_rejects_unsupported_dry_run():
 def test_build_command_rejects_unsupported_limit():
     with pytest.raises(ValueError, match="does not support --limit"):
         run_source.build_command("mevzuatgov", limit=1)
+
+
+def test_root_dir_resolves_to_repo_root():
+    assert (run_source.ROOT_DIR / "run_source.py").exists()

@@ -4,6 +4,7 @@ from . import atomic_io, http
 from .atomic_io import atomic_append_jsonl, atomic_write_bytes, atomic_write_json
 from .checkpoint import Checkpoint
 from .coverage import CoverageEntry, CoverageReport, classify_coverage
+from .file_types import detect_download_extension
 from .hash_registry import HashRegistry
 from .http import build_session, get_thread_session, request_with_retry
 from .logging_utils import setup_logger
@@ -24,6 +25,7 @@ __all__ = [
     "classify_coverage",
     "CoverageEntry",
     "CoverageReport",
+    "detect_download_extension",
     "ensure_jsonl_artifact",
     "get_thread_session",
     "HashRegistry",
