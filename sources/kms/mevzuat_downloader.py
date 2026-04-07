@@ -43,16 +43,19 @@ if str(ROOT_DIR) not in sys.path:
 from specter.core import (
     CoverageReport as CoreCoverageReport,
     HashRegistry as CoreHashRegistry,
+    TerminalReporter,
     atomic_append_jsonl,
     atomic_write_json,
     build_manifest_index,
     build_session as core_build_session,
     ensure_jsonl_artifact,
+    metadata_json_path,
     request_with_retry,
     setup_logger,
     write_json_artifact,
     write_run_summary,
 )
+terminal = TerminalReporter("kms", throttle_seconds=0.4)
 
 # ─── Konfigürasyon ────────────────────────────────────────────────────────────
 
@@ -506,7 +509,8 @@ def download_doc(
     status değerleri: ok | skip | duplicate | failed | write_error | empty_html | unknown_type
     """
     doc_id    = doc["doc_id"]
-    meta_path = kurum_dir / f"meta_{doc_id}.json"
+    meta_path = metadata_json_path(kurum_dir, doc_id)
+    meta_path.parent.mkdir(parents=True, exist_ok=True)
     existing_path = None
     url       = DOC_URL.format(doc_id=doc_id)
 
@@ -1089,6 +1093,14 @@ def main():
     logger.info(f"  Çıktı dizini    : {DATA_DIR.resolve()}")
     logger.info(f"  Dry-run         : {args.dry_run}")
     logger.info("=" * 65)
+    terminal.info(
+        "calistirma basladi",
+        kurum_thread=args.workers,
+        belge_thread=dw,
+        kurum_toplam=len(kurumlar),
+        beklenen_belge=toplam_beklenen,
+        dry_run=args.dry_run,
+    )
 
     if args.dry_run:
         logger.info("DRY RUN — dokümanlar listeleniyor, indirilmiyor")
@@ -1124,6 +1136,7 @@ def main():
                 doc_workers=dw,
             )
             kurum_sonuclari.append(sonuc)
+            terminal.progress("kurumlar", current=i, total=len(kurumlar), force=i == len(kurumlar))
             if i % FLUSH_EVERY == 0:
                 hash_registry.flush()
     else:
@@ -1150,6 +1163,7 @@ def main():
                     kurum_sonuclari.append(sonuc)
                 except Exception as e:
                     logger.error(f"Thread hatası {kurum['name']}: {e}")
+                terminal.progress("kurumlar", current=i, total=len(kurumlar), force=i == len(kurumlar))
                 if i % FLUSH_EVERY == 0:
                     hash_registry.flush()
 
@@ -1176,6 +1190,15 @@ def main():
     stats = checkpoint.stats
     logger.info("")
     logger.info("=" * 65)
+    terminal.summary(
+        "calistirma tamamlandi",
+        kurumlar=len(kurum_sonuclari),
+        ok=toplam_ok,
+        skip=toplam_skip,
+        duplicate=toplam_dup,
+        failed=toplam_fail,
+        sure_saniye=round((datetime.now() - run_started_at).total_seconds(), 3),
+    )
     logger.info(f"  ✅ İNDİRME TAMAMLANDI")
     logger.info(f"  İşlenen kurum   : {len(kurum_sonuclari)}")
     logger.info(f"  Atlanan kurum   : {stats['atlanan']}")

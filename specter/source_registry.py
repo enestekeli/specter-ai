@@ -68,6 +68,14 @@ SOURCE_CONFIGS: dict[str, SourceConfig] = {
         supports_limit=True,
         timeout_seconds=1800,
     ),
+    "kvkk": SourceConfig(
+        key="kvkk",
+        script_path=ROOT_DIR / "sources" / "kvkk" / "kvkk_karar_ozetleri_downloader.py",
+        output_subdir="kvkk_kurul_karar_ozetleri",
+        supports_dry_run=True,
+        supports_limit=True,
+        timeout_seconds=1800,
+    ),
     "mevzuatgov": SourceConfig(
         key="mevzuatgov",
         script_path=ROOT_DIR / "sources" / "mevzuatgov" / "mevzuatgov.py",

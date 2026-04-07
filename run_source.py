@@ -4,9 +4,11 @@ import argparse
 import subprocess
 import sys
 
+from specter.core import TerminalReporter
 from specter.source_registry import get_source_config, source_keys
 
 ROOT_DIR = get_source_config("kms").script_path.parents[2]
+terminal = TerminalReporter("run_source", throttle_seconds=0.2)
 
 
 def build_command(
@@ -62,13 +64,15 @@ def main() -> int:
             passthrough=passthrough,
         )
     except ValueError as exc:
-        print(str(exc), file=sys.stderr)
+        terminal.error("gecersiz kaynak cagrisi", hata=str(exc))
         return 2
 
     if args.print_command:
-        print(" ".join(command))
+        terminal.info("cozulmus komut", komut=" ".join(command))
 
+    terminal.info("kaynak baslatiliyor", kaynak=args.source, dry_run=args.dry_run, limit=args.limit)
     completed = subprocess.run(command, cwd=ROOT_DIR)
+    terminal.summary("kaynak tamamlandi", kaynak=args.source, returncode=int(completed.returncode))
     return int(completed.returncode)
 
 

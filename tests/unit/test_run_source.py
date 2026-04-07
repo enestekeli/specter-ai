@@ -47,6 +47,13 @@ def test_build_command_for_rekabet_supports_dry_run_and_limit():
     assert command[2:] == ["--dry-run", "--limit", "2", "--workers", "1"]
 
 
+def test_build_command_for_kvkk_supports_dry_run_and_limit():
+    command = run_source.build_command("kvkk", dry_run=True, limit=2, passthrough=["--workers", "1"])
+
+    assert command[1].endswith(str(Path("sources") / "kvkk" / "kvkk_karar_ozetleri_downloader.py"))
+    assert command[2:] == ["--dry-run", "--limit", "2", "--workers", "1"]
+
+
 def test_build_command_rejects_unsupported_dry_run():
     with pytest.raises(ValueError, match="does not support --dry-run"):
         run_source.build_command("aihm", dry_run=True)

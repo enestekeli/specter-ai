@@ -7,11 +7,14 @@ from pathlib import Path
 from typing import Any
 from urllib import request
 
+from specter.core import TerminalReporter
+
 
 DEFAULT_ERROR_RATE_THRESHOLD = 0.05
 DEFAULT_COVERAGE_DROP_THRESHOLD = 0.05
 DEFAULT_WEBHOOK_RETRIES = 3
 DEFAULT_WEBHOOK_BACKOFF_SECONDS = 0.5
+terminal = TerminalReporter("monitoring", throttle_seconds=0.2)
 
 
 def load_json_if_exists(path: Path) -> dict[str, Any] | None:
@@ -104,7 +107,8 @@ def post_webhook_with_retry(
 def dispatch_alerts(alerts: list[dict[str, Any]], *, mode: str, target: str | None = None) -> None:
     message = format_alerts(alerts)
     if mode == "stdout":
-        print(message)
+        terminal.warn("uyarilar gonderiliyor", adet=len(alerts))
+        terminal.info(message)
         return
     if mode == "file":
         if not target:

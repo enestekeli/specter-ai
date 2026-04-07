@@ -12,12 +12,13 @@ ROOT_DIR = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT_DIR))
 
 from specter import core
-from specter.core import Checkpoint, HashRegistry, atomic_io, build_source_paths, http, setup_logger
+from specter.core import Checkpoint, HashRegistry, TerminalReporter, atomic_io, build_source_paths, http, setup_logger
 
 
 def test_core_module_exports_named_types():
     assert Checkpoint is core.Checkpoint
     assert HashRegistry is core.HashRegistry
+    assert TerminalReporter is core.TerminalReporter
     assert atomic_io.atomic_write_json is core.atomic_write_json
     assert http.request_with_retry is core.request_with_retry
 

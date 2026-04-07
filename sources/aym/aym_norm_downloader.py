@@ -43,10 +43,12 @@ if str(ROOT_DIR) not in sys.path:
 from specter.core import (
     Checkpoint as CoreCheckpoint,
     HashRegistry as CoreHashRegistry,
+    TerminalReporter,
     atomic_write_json,
     build_manifest_index,
     detect_download_extension,
     ensure_jsonl_artifact,
+    metadata_json_path,
     setup_logger,
     write_json_artifact,
     write_run_summary,
@@ -70,6 +72,7 @@ PDF_URL_PATTERNS = [
 ]
 
 OUT_DIR           = Path("data/raw/aym_norm_kararlar")
+METADATA_DIR      = OUT_DIR / "metadata"
 CHECKPOINT_FILE   = Path("data/registry/.checkpoint_aym.json")
 HASH_REGISTRY_FILE = Path("data/registry/.hash_registry_aym.json")
 LOG_FILE          = Path("logs/scrapers/aym_norm_kararlar.log")
@@ -98,6 +101,7 @@ log = setup_logger(
     max_bytes=LOG_MAX_BYTES,
     backup_count=LOG_BACKUP_COUNT,
 )
+terminal = TerminalReporter("aym_norm", throttle_seconds=0.4)
 
 # ── HTTP Session ──────────────────────────────────────────────────────────────
 def make_session() -> requests.Session:
@@ -526,7 +530,7 @@ def isle_karar(
     if checkpoint.is_karar_done(karar_id):
         return "skip"
 
-    meta_path = OUT_DIR / f"meta_{year}_{no}.json"
+    meta_path = metadata_json_path(OUT_DIR, f"{year}_{no}")
     pdf_path  = find_existing_document(f"{year}-{no}-nrm") or (OUT_DIR / f"{year}-{no}-nrm.pdf")
 
     try:
@@ -740,6 +744,7 @@ def main():
     args = parser.parse_known_args()[0]
 
     OUT_DIR.mkdir(parents=True, exist_ok=True)
+    METADATA_DIR.mkdir(parents=True, exist_ok=True)
 
     checkpoint    = Checkpoint(CHECKPOINT_FILE)
     hash_registry = HashRegistry(HASH_REGISTRY_FILE)
@@ -768,6 +773,7 @@ def main():
         f"Toplam {total_records} kayıt / {total_pages} sayfa — "
         f"pipeline indirme başlıyor (fiili sayfa boyutu={page_size})..."
     )
+    terminal.info("calistirma basladi", toplam_kayit=total_records, toplam_sayfa=total_pages, sayfa_boyutu=page_size, workers=args.workers, limit=args.limit or None)
 
     list_req_delay = 0.2 if args.fast else LIST_REQ_DELAY
     remote_check_enabled = not (args.fast or args.no_remote_check)
@@ -792,6 +798,7 @@ def main():
                 page_to_ids[page] = [k["karar_id"] for k in kararlar]
                 discovered_ids.update(k["karar_id"] for k in kararlar)
                 log.info(f"Sayfa {page}/{total_pages}: {len(kararlar)} karar")
+                terminal.progress("listeleme", current=page, total=total_pages, discovered=len(discovered_ids))
                 checkpoint.mark_page(page)
                 time.sleep(list_req_delay)
             except Exception as e:
@@ -844,6 +851,16 @@ def main():
                 log.info(
                     f"Sayfa {page} tamamlandı: submit={page_submitted} "
                     f"skip={page_skipped} ok={page_ok} duplicate={page_duplicate} error={page_error}"
+                )
+                terminal.progress(
+                    "belgeler",
+                    current=min(total_submitted + skip, len(discovered_ids)),
+                    total=max(len(discovered_ids), total_submitted + skip),
+                    force=page == total_pages or limit_reached,
+                    ok=ok,
+                    skip=skip,
+                    duplicate=duplicate,
+                    error=error,
                 )
 
         log.info("Tüm sayfalar tarandı.")
@@ -945,6 +962,15 @@ def main():
             },
         },
     )
+    terminal.summary(
+        "calistirma tamamlandi",
+        bulunan=len(discovered_ids),
+        ok=ok,
+        skip=skip,
+        duplicate=duplicate,
+        failed=failed_total,
+        sure_saniye=round((run_finished_at - run_started_at).total_seconds(), 3),
+    )
 
 def _print_summary(checkpoint: Checkpoint):
     data = checkpoint.data
@@ -955,7 +981,7 @@ def _print_summary(checkpoint: Checkpoint):
 
     # İptal kararları sayısı
     iptal_count = 0
-    for meta_file in OUT_DIR.glob("meta_*.json"):
+    for meta_file in METADATA_DIR.glob("meta_*.json"):
         try:
             m = json.loads(meta_file.read_text("utf-8"))
             if m.get("iptal_var"):

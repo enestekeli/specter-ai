@@ -8,6 +8,7 @@ from pathlib import Path
 class SourcePaths:
     source_name: str
     raw_dir: Path
+    metadata_dir: Path
     registry_dir: Path
     log_dir: Path
     checkpoint_file: Path
@@ -29,12 +30,14 @@ def build_source_paths(
     root = Path(root_dir)
     raw_name = raw_subdir or source_name
     raw_dir = root / "data" / "raw" / raw_name
+    metadata_dir = raw_dir / "metadata"
     registry_dir = root / "data" / "registry"
     log_dir = root / "logs" / "scrapers"
 
     return SourcePaths(
         source_name=source_name,
         raw_dir=raw_dir,
+        metadata_dir=metadata_dir,
         registry_dir=registry_dir,
         log_dir=log_dir,
         checkpoint_file=registry_dir / f".checkpoint_{source_name}.json",
@@ -47,3 +50,6 @@ def build_source_paths(
         log_file=log_dir / f"{source_name}.log",
     )
 
+
+def metadata_json_path(raw_dir: Path | str, item_id: str) -> Path:
+    return Path(raw_dir) / "metadata" / f"meta_{item_id}.json"

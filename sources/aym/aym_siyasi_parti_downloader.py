@@ -37,10 +37,12 @@ if str(ROOT_DIR) not in sys.path:
 from specter.core import (
     Checkpoint as CoreCheckpoint,
     HashRegistry as CoreHashRegistry,
+    TerminalReporter,
     atomic_write_json,
     build_manifest_index,
     detect_download_extension,
     ensure_jsonl_artifact,
+    metadata_json_path,
     setup_logger,
     write_json_artifact,
     write_run_summary,
@@ -64,6 +66,7 @@ PDF_URL_PATTERNS = [
 ]
 
 OUT_DIR = Path("data/raw/aym_siyasi_parti_kararlari")
+METADATA_DIR = OUT_DIR / "metadata"
 CHECKPOINT_FILE = Path("data/registry/.checkpoint_aym_siyasi_parti.json")
 HASH_REGISTRY_FILE = Path("data/registry/.hash_registry_aym_siyasi_parti.json")
 LOG_FILE = Path("logs/scrapers/aym_siyasi_parti_kararlari.log")
@@ -92,6 +95,7 @@ log = setup_logger(
     max_bytes=LOG_MAX_BYTES,
     backup_count=LOG_BACKUP_COUNT,
 )
+terminal = TerminalReporter("aym_siyasi_parti", throttle_seconds=0.4)
 
 
 def make_session() -> requests.Session:
@@ -414,7 +418,7 @@ def isle_karar(session: requests.Session | None, karar: dict, checkpoint: Checkp
     if checkpoint.is_karar_done(karar_id):
         return "skip"
 
-    meta_path = OUT_DIR / f"meta_{year}_{no}_{kind}.json"
+    meta_path = metadata_json_path(OUT_DIR, f"{year}_{no}_{kind}")
     pdf_path = find_existing_document(f"{year}-{no}-{kind}") or (OUT_DIR / f"{year}-{no}-{kind}.pdf")
 
     try:
@@ -640,6 +644,7 @@ def main():
     args = parser.parse_known_args()[0]
 
     OUT_DIR.mkdir(parents=True, exist_ok=True)
+    METADATA_DIR.mkdir(parents=True, exist_ok=True)
 
     checkpoint = Checkpoint(CHECKPOINT_FILE)
     hash_registry = HashRegistry(HASH_REGISTRY_FILE)
@@ -664,6 +669,7 @@ def main():
         f"Toplam {total_records} kayıt / {total_pages} sayfa - "
         f"pipeline indirme başlıyor (fiili sayfa boyutu={page_size})..."
     )
+    terminal.info("calistirma basladi", toplam_kayit=total_records, toplam_sayfa=total_pages, sayfa_boyutu=page_size, workers=args.workers, limit=args.limit or None)
 
     ok = skip = error = duplicate = 0
     total_submitted = 0
@@ -682,6 +688,7 @@ def main():
                 page_to_ids[page] = [k["karar_id"] for k in kararlar]
                 discovered_ids.update(k["karar_id"] for k in kararlar)
                 log.info(f"Sayfa {page}/{total_pages}: {len(kararlar)} karar")
+                terminal.progress("listeleme", current=page, total=total_pages, discovered=len(discovered_ids))
                 checkpoint.mark_page(page)
                 time.sleep(LIST_REQ_DELAY)
             except Exception as e:
@@ -725,6 +732,16 @@ def main():
                 log.info(
                     f"Sayfa {page} tamamlandı: submit={page_submitted} "
                     f"skip={page_skipped} ok={page_ok} duplicate={page_duplicate} error={page_error}"
+                )
+                terminal.progress(
+                    "belgeler",
+                    current=min(total_submitted + skip, len(discovered_ids)),
+                    total=max(len(discovered_ids), total_submitted + skip),
+                    force=page == total_pages or limit_reached,
+                    ok=ok,
+                    skip=skip,
+                    duplicate=duplicate,
+                    error=error,
                 )
 
         log.info("Tüm sayfalar tarandı.")
@@ -822,6 +839,15 @@ def main():
                 "manifest_scope": "global",
             },
         },
+    )
+    terminal.summary(
+        "calistirma tamamlandi",
+        bulunan=len(discovered_ids),
+        ok=ok,
+        skip=skip,
+        duplicate=duplicate,
+        failed=failed_total,
+        sure_saniye=round((run_finished_at - run_started_at).total_seconds(), 3),
     )
 
 

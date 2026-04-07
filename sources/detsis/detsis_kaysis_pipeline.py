@@ -36,6 +36,7 @@ if str(ROOT_IMPORT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_IMPORT_DIR))
 
 from specter.core import (
+    TerminalReporter,
     atomic_write_bytes as core_atomic_write_bytes,
     atomic_write_json as core_atomic_write_json,
     build_manifest_index,
@@ -43,6 +44,7 @@ from specter.core import (
     detect_download_extension,
     ensure_jsonl_artifact,
     get_thread_session as core_get_thread_session,
+    metadata_json_path,
     request_with_retry as core_request_with_retry,
     write_json_artifact,
     write_run_summary,
@@ -229,6 +231,7 @@ DEFAULT_PRESET_ORDER = [
 ]
 
 _thread_local = threading.local()
+terminal = TerminalReporter("detsis", throttle_seconds=0.4)
 
 
 def get_session() -> requests.Session:
@@ -410,12 +413,12 @@ def collect(
     institutions = {}
     total_count_sum = 0
 
-    print("=" * 60)
-    print(title)
-    print(f"KategoriId={kategori_id} | StatuId={','.join(str(x) for x in statu_ids)}")
-    if ozellikli_tur_ids:
-        print(f"OzellikliTurId={','.join(str(x) for x in ozellikli_tur_ids)}")
-    print("=" * 60)
+    terminal.info(
+        title,
+        kategori_id=kategori_id,
+        statu_ids=",".join(str(x) for x in statu_ids),
+        ozellikli_tur_ids=",".join(str(x) for x in (ozellikli_tur_ids or [])) or None,
+    )
 
     for statu_id in statu_ids:
         target_ozellikli_tur_ids = ozellikli_tur_ids or [None]
@@ -431,12 +434,9 @@ def collect(
             total_count_sum += total_count
             pages = max(1, (total_count + page_size - 1) // page_size) if total_count else 1
             if ozellikli_tur_id is None:
-                print(f"StatuId={statu_id} | Toplam={total_count} | Sayfa={pages}")
+                terminal.info("collect slice", statu_id=statu_id, total=total_count, pages=pages)
             else:
-                print(
-                    f"StatuId={statu_id} | OzellikliTurId={ozellikli_tur_id} "
-                    f"| Toplam={total_count} | Sayfa={pages}"
-                )
+                terminal.info("collect slice", statu_id=statu_id, ozellikli_tur_id=ozellikli_tur_id, total=total_count, pages=pages)
 
             payloads = [first]
             for page in range(2, pages + 1):
@@ -490,20 +490,17 @@ def clean_old_detsis_outputs() -> int:
 def run_collect_master(page_size: int, presets: list[str], clean: bool = True) -> tuple[dict, dict]:
     removed = clean_old_detsis_outputs() if clean else 0
     if clean:
-        print(f"[TEMIZLIK] Silinen ara cikti sayisi: {removed}")
+        terminal.info("cleanup completed", removed=removed)
 
     official_totals = fetch_total()
     master = {}
     preset_summaries = []
 
-    print("=" * 60)
-    print("DETSIS MASTER COLLECTOR")
-    print(f"Preset sayisi={len(presets)}")
-    print("=" * 60)
+    terminal.info("master toplayici basladi", preset_sayisi=len(presets))
 
     for index, preset_name in enumerate(presets, start=1):
         preset = PRESETS[preset_name]
-        print(f"\n[{index}/{len(presets)}] preset={preset_name}")
+        terminal.progress("master-presetler", current=index, total=len(presets), force=True, preset=preset_name)
         institutions, api_total = collect(
             title=preset["title"],
             kategori_id=preset["kategori_id"],
@@ -548,9 +545,15 @@ def run_collect_master(page_size: int, presets: list[str], clean: bool = True) -
                 "master_running_total": len(master),
             }
         )
-        print(
-            f"[MASTER] preset={preset_name} | api={api_total} | collected={len(institutions)} "
-            f"| added={added} | updated={updated} | skipped={skipped} | total={len(master)}"
+        terminal.info(
+            "master preset tamamlandi",
+            preset=preset_name,
+            api_toplam=api_total,
+            toplanan=len(institutions),
+            added=added,
+            updated=updated,
+            skipped=skipped,
+            master_toplam=len(master),
         )
 
     master_sorted = {str(k): v for k, v in sorted(master.items())}
@@ -565,11 +568,10 @@ def run_collect_master(page_size: int, presets: list[str], clean: bool = True) -
     }
     save_json(MASTER_OUT, master_sorted)
     save_json(MASTER_SUMMARY_OUT, summary)
-    print(f"\n[KAYIT] {MASTER_OUT}")
-    print(f"[KAYIT] {MASTER_SUMMARY_OUT}")
-    print(
-        f"Master toplam={summary['master_total']}"
-        f" | Resmi toplam={summary['official_totals'].get('toplamAnaKurumBirimSayisi')}"
+    terminal.summary(
+        "master toplayici tamamlandi",
+        master_toplam=summary["master_total"],
+        resmi_toplam=summary["official_totals"].get("toplamAnaKurumBirimSayisi"),
     )
     return master_sorted, summary
 
@@ -686,13 +688,13 @@ def run_summarize_mevzuat(workers: int, limit: int = 0) -> tuple[dict, dict]:
     completed_ids = set(detail)
     pending_items = [(kurum_id, item) for kurum_id, item in items if kurum_id not in completed_ids]
 
-    print("=" * 60)
-    print("DETSIS MEVZUAT SUMMARY")
-    print(
-        f"Kurum sayisi={len(items)} | Workers={workers} | "
-        f"resume={len(completed_ids)} | kalan={len(pending_items)}"
+    terminal.info(
+        "mevzuat ozeti basladi",
+        kurum_toplam=len(items),
+        workers=workers,
+        resume=len(completed_ids),
+        kalan=len(pending_items),
     )
-    print("=" * 60)
 
     def flush_progress() -> None:
         detail_sorted = {str(k): detail[k] for k in sorted(detail, key=lambda x: int(x))}
@@ -735,19 +737,20 @@ def run_summarize_mevzuat(workers: int, limit: int = 0) -> tuple[dict, dict]:
             if index % SUMMARY_SAVE_EVERY == 0 or completed_total == len(items):
                 flush_progress()
             if completed_total % 50 == 0 or completed_total == len(items):
-                print(f"[{completed_total}/{len(items)}] tamam")
+                terminal.progress("mevzuat-ozeti", current=completed_total, total=len(items), force=completed_total == len(items))
 
     detail_sorted = {str(k): detail[k] for k in sorted(detail, key=lambda x: int(x))}
     summary = build_mevzuat_summary(detail_sorted)
     save_json(MEVZUAT_DETAIL_OUT, detail_sorted)
     save_json(MEVZUAT_SUMMARY_OUT, summary)
     MEVZUAT_PROGRESS_OUT.unlink(missing_ok=True)
-    print(f"\n[KAYIT] {MEVZUAT_DETAIL_OUT}")
-    print(f"[KAYIT] {MEVZUAT_SUMMARY_OUT}")
-    print(
-        f"Kurum={summary['kurum_total']} | Mevzuatli={summary['mevzuatli_kurum']} "
-        f"| Mevzuatsiz={summary['mevzuatsiz_kurum']} | Hata={summary['hata']} "
-        f"| Toplam satir={summary['toplam_mevzuat_satiri']}"
+    terminal.summary(
+        "mevzuat ozeti tamamlandi",
+        kurum=summary["kurum_total"],
+        mevzuatli=summary["mevzuatli_kurum"],
+        mevzuatsiz=summary["mevzuatsiz_kurum"],
+        hata=summary["hata"],
+        toplam_satir=summary["toplam_mevzuat_satiri"],
     )
     return detail_sorted, summary
 
@@ -811,7 +814,8 @@ def download_document(doc: dict, base_dir: Path) -> dict:
     kurum_dir = base_dir / doc["source_presets"][0] / kurum_slug
     kurum_dir.mkdir(parents=True, exist_ok=True)
 
-    meta_path = kurum_dir / f"meta_{doc['doc_id']}.json"
+    meta_path = metadata_json_path(kurum_dir, doc["doc_id"])
+    meta_path.parent.mkdir(parents=True, exist_ok=True)
     existing_meta = meta_path.exists()
     existing_files = list(kurum_dir.glob(f"*_{doc['doc_id']}.*")) + list(kurum_dir.glob(f"{doc['doc_id']}.*"))
     if existing_meta and existing_files:
@@ -869,10 +873,7 @@ def run_download(workers: int, limit_kurum: int = 0, limit_docs: int = 0) -> dic
     if limit_kurum:
         eligible_ids = eligible_ids[:limit_kurum]
 
-    print("=" * 60)
-    print("DETSIS KAYSIS DOWNLOAD")
-    print(f"Mevzuatli kurum sayisi={len(eligible_ids)} | Workers={workers}")
-    print("=" * 60)
+    terminal.info("indirme basladi", mevzuatli_kurum=len(eligible_ids), workers=workers)
 
     all_docs: list[dict] = []
     parse_errors = 0
@@ -884,11 +885,11 @@ def run_download(workers: int, limit_kurum: int = 0, limit_docs: int = 0) -> dic
                 docs = future.result()
             except Exception as exc:
                 parse_errors += 1
-                print(f"[PARSE HATA] kurum={kurum_id} | {exc}")
+                terminal.warn("parse hatasi", kurum_id=kurum_id, hata=str(exc))
                 docs = []
             all_docs.extend(docs)
             if index % 25 == 0 or index == len(eligible_ids):
-                print(f"[KURUM {index}/{len(eligible_ids)}] doc toplam={len(all_docs)} | son={kurum_id}")
+                terminal.progress("indirme-parse", current=index, total=len(eligible_ids), force=index == len(eligible_ids), belge_toplam=len(all_docs), son_kurum=kurum_id)
 
     dedup_docs = {}
     for doc in all_docs:
@@ -897,7 +898,7 @@ def run_download(workers: int, limit_kurum: int = 0, limit_docs: int = 0) -> dic
     if limit_docs:
         docs_to_download = docs_to_download[:limit_docs]
 
-    print(f"[DOC] indirilecek benzersiz belge={len(docs_to_download)}")
+    terminal.info("indirme kuyrugu hazir", benzersiz_belge=len(docs_to_download))
 
     results = []
     interrupted = False
@@ -908,12 +909,12 @@ def run_download(workers: int, limit_kurum: int = 0, limit_docs: int = 0) -> dic
                 result = future.result()
                 results.append(result)
                 if index % 100 == 0 or index == len(docs_to_download):
-                    print(f"[INDIRME {index}/{len(docs_to_download)}] tamam")
+                    terminal.progress("indirilen-belgeler", current=index, total=len(docs_to_download), force=index == len(docs_to_download))
         except KeyboardInterrupt:
             interrupted = True
             for future in futures:
                 future.cancel()
-            print("\n[INTERRUPT] Indirme manuel olarak durduruldu. Mevcut indirilenler korunuyor.")
+            terminal.warn("indirme kesildi")
 
     downloaded_count = sum(1 for r in results if not r.get("skipped_existing"))
     skipped_existing_count = sum(1 for r in results if r.get("skipped_existing"))
@@ -931,11 +932,13 @@ def run_download(workers: int, limit_kurum: int = 0, limit_docs: int = 0) -> dic
         "output_root": str(RAW_DIR),
     }
     save_json(DOWNLOAD_SUMMARY_OUT, summary)
-    print(f"\n[KAYIT] {DOWNLOAD_SUMMARY_OUT}")
-    print(
-        f"Kurum={summary['kurum_total']} | Kesfedilen belge={summary['discovered_doc_total']} "
-        f"| Benzersiz={summary['unique_doc_total']} | Indirilen={summary['downloaded_total']} "
-        f"| Varolan atlandi={summary['skipped_existing_total']}"
+    terminal.summary(
+        "indirme tamamlandi",
+        kurum=summary["kurum_total"],
+        kesfedilen=summary["discovered_doc_total"],
+        benzersiz=summary["unique_doc_total"],
+        indirilen=summary["downloaded_total"],
+        skipped_existing=summary["skipped_existing_total"],
     )
     return summary
 

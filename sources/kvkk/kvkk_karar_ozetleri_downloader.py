@@ -27,6 +27,7 @@ from specter.core import (
     detect_download_extension,
     HashRegistry,
     Manifest,
+    metadata_json_path,
     RemovedRegistry,
     atomic_append_jsonl,
     atomic_write_bytes,
@@ -36,6 +37,7 @@ from specter.core import (
     ensure_jsonl_artifact,
     get_thread_session,
     setup_logger,
+    TerminalReporter,
     write_json_artifact,
     write_run_summary,
 )
@@ -53,6 +55,7 @@ MANIFEST_STATE_FILE = Path("data/registry/kvkk_manifest_state.json")
 LOG_FILE = Path("logs/scrapers/kvkk_kurul_karar_ozetleri.log")
 ERRORS_FILE = OUT_DIR / "errors.jsonl"
 REMOVED_DOCS_FILE = OUT_DIR / "removed_docs.jsonl"
+METADATA_DIR = OUT_DIR / "metadata"
 
 MAX_WORKERS = int(os.getenv("KVKK_MAX_WORKERS", "4"))
 REQUEST_TIMEOUT = int(os.getenv("KVKK_TIMEOUT", "30"))
@@ -60,6 +63,7 @@ PAGE_DELAY = float(os.getenv("KVKK_PAGE_DELAY", "0.15"))
 DETAIL_DELAY = float(os.getenv("KVKK_DETAIL_DELAY", "0.05"))
 
 log = setup_logger(__name__, log_file=LOG_FILE)
+terminal = TerminalReporter("kvkk", throttle_seconds=0.4)
 
 
 def get_session() -> requests.Session:
@@ -319,7 +323,7 @@ def process_item(
 ) -> dict[str, Any]:
     content_id = item["content_id"]
     artifact_stem = f"{slugify(item.get('title') or content_id)}__{content_id}"
-    meta_path = OUT_DIR / f"meta_{content_id}.json"
+    meta_path = metadata_json_path(OUT_DIR, content_id)
     meta_payload = load_meta_payload(meta_path)
     existing_artifact = find_existing_artifact(artifact_stem)
     previous_meta_status = str(meta_payload.get("resource_status") or ("dry_run" if meta_payload.get("dry_run") else ""))
@@ -454,6 +458,7 @@ def main() -> None:
     args = parse_args()
 
     OUT_DIR.mkdir(parents=True, exist_ok=True)
+    METADATA_DIR.mkdir(parents=True, exist_ok=True)
     CHECKPOINT_FILE.parent.mkdir(parents=True, exist_ok=True)
     ensure_jsonl_artifact(OUT_DIR, "errors.jsonl")
     ensure_jsonl_artifact(OUT_DIR, "removed_docs.jsonl")
@@ -483,6 +488,7 @@ def main() -> None:
     failed_pages: set[int] = set()
 
     log.info("KVKK listesi: toplam sayfa=%s | ilk sayfa=%s kayit", total_pages, len(first_page_items))
+    terminal.info("listeleme basladi", toplam_sayfa=total_pages, ilk_sayfa_kayit=len(first_page_items), workers=args.workers, dry_run=args.dry_run)
 
     for page in range(2, total_pages + 1):
         if args.limit and len(discovered) >= args.limit:
@@ -502,25 +508,29 @@ def main() -> None:
                 continue
             discovered.append(item)
             discovered_ids.add(item["content_id"])
+        terminal.progress("listeleme", current=page, total=total_pages, discovered=len(discovered))
 
     if args.limit:
         discovered = discovered[: args.limit]
 
     results: list[dict[str, Any]] = []
     if args.workers <= 1:
-        for item in discovered:
+        for index, item in enumerate(discovered, start=1):
             try:
                 results.append(process_item(item, checkpoint=checkpoint, hash_registry=hash_registry, dry_run=args.dry_run))
             except Exception as exc:
                 log.error("Kayit islenemedi: %s | %s", item["content_id"], exc)
                 write_error_event({"source": "kvkk", "code": "item_process_failed", "content_id": item["content_id"], "message": str(exc)})
                 results.append({"status": "error", "had_artifact": False, "item": item, "pdf_path": "", "bytes_written": 0})
+            last_result = results[-1]
+            terminal.progress("belgeler", current=index, total=len(discovered), force=index == len(discovered), durum=last_result["status"])
     else:
         with ThreadPoolExecutor(max_workers=args.workers) as pool:
             futures = {
                 pool.submit(process_item, item, checkpoint=checkpoint, hash_registry=hash_registry, dry_run=args.dry_run): item
                 for item in discovered
             }
+            completed_count = 0
             for future in as_completed(futures):
                 item = futures[future]
                 try:
@@ -529,6 +539,8 @@ def main() -> None:
                     log.error("Kayit islenemedi: %s | %s", item["content_id"], exc)
                     write_error_event({"source": "kvkk", "code": "item_process_failed", "content_id": item["content_id"], "message": str(exc)})
                     results.append({"status": "error", "had_artifact": False, "item": item, "pdf_path": "", "bytes_written": 0})
+                completed_count += 1
+                terminal.progress("belgeler", current=completed_count, total=len(discovered), force=completed_count == len(discovered))
 
     for entry in build_page_coverage(page_to_items=page_to_items, results=results, failed_pages=failed_pages):
         coverage_report.add(entry)
@@ -561,7 +573,7 @@ def main() -> None:
             "source_url": item.get("source_url", ""),
             "detail_url": item.get("detail_url", ""),
             "pdf_url": item.get("pdf_url", ""),
-            "path": f"meta_{item['content_id']}.json",
+            "path": f"metadata/meta_{item['content_id']}.json",
         }
         for item in resolved_items.values()
     ]
@@ -662,6 +674,16 @@ def main() -> None:
         dry_run_count,
         removed_registry.removed_count if full_scope_run else 0,
         removed_registry.restored_count if full_scope_run else 0,
+    )
+    terminal.summary(
+        "calistirma tamamlandi",
+        belgeler=len(discovered),
+        ok=downloaded_ok,
+        skip=skipped,
+        duplicate=duplicates,
+        fail=failed,
+        dry_run=dry_run_count,
+        sure_saniye=round((run_finished_at - run_started_at).total_seconds(), 3),
     )
 
 

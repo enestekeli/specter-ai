@@ -49,6 +49,8 @@ from specter.core import (
     build_manifest_index,
     detect_download_extension,
     ensure_jsonl_artifact,
+    metadata_json_path,
+    TerminalReporter,
     write_json_artifact,
     write_run_summary,
 )
@@ -102,6 +104,7 @@ _DT_COLUMNS = [
 _DIRECT_EXT_RE = re.compile(r'\.(pdf|doc)$', re.IGNORECASE)
 BROWSE_LINK_RE  = re.compile(r'href=["\']([^"\']*MevzuatMetin[^"\']+\.(pdf|doc))["\']', re.IGNORECASE)
 GENERATE_PDF_RE = re.compile(r'href=["\']([^"\']*GeneratePdf[^"\']*)["\']', re.IGNORECASE)
+terminal = TerminalReporter("mevzuatgov", throttle_seconds=0.4)
 
 
 # ─── Yardımcı ─────────────────────────────────────────────────────────────────
@@ -822,7 +825,7 @@ async def download_doc(
     pdf_path  = out_dir / f"{file_stem}.pdf"
     doc_path  = out_dir / f"{file_stem}.doc"
     txt_path  = out_dir / f"{tur}_{tertip}_{no}.txt"
-    meta_path = out_dir / f"meta_{tur}_{tertip}_{no}.json"
+    meta_path = metadata_json_path(out_dir, f"{tur}_{tertip}_{no}")
     existing_path: Path | None = None
     for suffix in (".pdf", ".doc", ".docx", ".json", ".html", ".bin", ".txt"):
         existing = out_dir / f"{file_stem}{suffix}"
@@ -1100,6 +1103,7 @@ async def isle_tumu(
             return
 
         logger.info(f"[GENEL] {len(fresh_docs)} doküman listelendi, türlere göre gruplandırılıyor...")
+        terminal.info("listeleme tamamlandi", listelenen=len(fresh_docs), tur_sayisi=len(set(doc["tur_kodu"] for doc in fresh_docs)))
 
         # ── Türlere göre gruplama ──────────────────────────────────────────────
         tur_gruplari: dict[int, list[dict]] = {}
@@ -1221,6 +1225,17 @@ async def isle_tumu(
                     f"  [{cur_done}/{toplam}] ok:{ok_n} upd:{upd_n} skip:{skip_n} "
                     f"dup:{dup_n} yok:{nf_n} err:{err_n}"
                 )
+                terminal.progress(
+                    "belgeler",
+                    current=cur_done,
+                    total=toplam,
+                    ok=ok_n,
+                    updated=upd_n,
+                    skip=skip_n,
+                    duplicate=dup_n,
+                    no_file=nf_n,
+                    error=err_n,
+                )
 
             if flush_count >= FLUSH_EVERY:
                 async with stats_lock:
@@ -1327,6 +1342,16 @@ async def isle_tumu(
         mb = round(toplam_stats.get("byte", 0) / 1024 / 1024, 1)
         logger.info("")
         logger.info("=" * 65)
+        terminal.summary(
+        "calistirma tamamlandi",
+        listelenen=toplam,
+        ok=toplam_stats.get("ok", 0),
+        updated=toplam_stats.get("updated", 0),
+        skip=toplam_stats.get("skip", 0),
+        duplicate=toplam_stats.get("duplicate", 0),
+        failed=toplam_stats.get("failed", 0) + toplam_stats.get("write_error", 0),
+        boyut_mb=mb,
+    )
         logger.info(f"  INDIRME TAMAMLANDI")
         logger.info(f"  Toplam listelenen : {toplam:,}")
         logger.info(f"  Coverage          : processed {total_processed:,} / expected {total_expected:,}")
@@ -1393,6 +1418,7 @@ def main():
     logger.info(f"  Çıktı dizini: {DATA_DIR.resolve()}")
     logger.info(f"  Dry-run     : {args.dry_run}")
     logger.info("=" * 65)
+    terminal.info("calistirma basladi", semaphore=FILE_CONC, dry_run=args.dry_run)
 
     if args.dry_run:
         async def _dry():

@@ -27,6 +27,7 @@ from specter.core import (
     detect_download_extension,
     HashRegistry,
     Manifest,
+    metadata_json_path,
     RemovedRegistry,
     atomic_append_jsonl,
     atomic_write_bytes,
@@ -36,6 +37,7 @@ from specter.core import (
     ensure_jsonl_artifact,
     get_thread_session,
     setup_logger,
+    TerminalReporter,
     write_json_artifact,
     write_run_summary,
 )
@@ -53,6 +55,7 @@ MANIFEST_STATE_FILE = Path("data/registry/rekabet_manifest_state.json")
 LOG_FILE = Path("logs/scrapers/rekabet_kurumu_kararlari.log")
 ERRORS_FILE = OUT_DIR / "errors.jsonl"
 REMOVED_DOCS_FILE = OUT_DIR / "removed_docs.jsonl"
+METADATA_DIR = OUT_DIR / "metadata"
 
 MAX_WORKERS = int(os.getenv("REKABET_MAX_WORKERS", "4"))
 REQUEST_TIMEOUT = int(os.getenv("REKABET_TIMEOUT", "30"))
@@ -68,6 +71,7 @@ KARAR_TURU_MAP = {
 }
 
 log = setup_logger(__name__, log_file=LOG_FILE)
+terminal = TerminalReporter("rekabet", throttle_seconds=0.4)
 
 
 def get_session() -> requests.Session:
@@ -305,7 +309,7 @@ def process_item(
     safe_name = slugify(item["karar_sayisi"])
     artifact_stem = f"{safe_name}__{karar_id}"
     existing_artifact = find_existing_artifact(artifact_stem)
-    meta_path = OUT_DIR / f"meta_{karar_id}.json"
+    meta_path = metadata_json_path(OUT_DIR, karar_id)
     meta_payload = load_meta_payload(meta_path)
     previous_meta_status = str(meta_payload.get("pdf_status") or ("dry_run" if meta_payload.get("dry_run") else ""))
     saved_path = str(existing_artifact) if existing_artifact else str(meta_payload.get("saved_path", ""))
@@ -430,6 +434,7 @@ def main() -> None:
     args = parse_args()
 
     OUT_DIR.mkdir(parents=True, exist_ok=True)
+    METADATA_DIR.mkdir(parents=True, exist_ok=True)
     CHECKPOINT_FILE.parent.mkdir(parents=True, exist_ok=True)
     ensure_jsonl_artifact(OUT_DIR, "errors.jsonl")
     ensure_jsonl_artifact(OUT_DIR, "removed_docs.jsonl")
@@ -459,6 +464,7 @@ def main() -> None:
     failed_pages: set[int] = set()
 
     log.info("Rekabet listesi: toplam sayfa=%s | ilk sayfa=%s karar", total_pages, len(first_page_items))
+    terminal.info("listeleme basladi", toplam_sayfa=total_pages, ilk_sayfa_kayit=len(first_page_items), workers=args.workers, dry_run=args.dry_run)
 
     for page in range(2, total_pages + 1):
         if args.limit and len(discovered) >= args.limit:
@@ -478,19 +484,22 @@ def main() -> None:
                 continue
             discovered.append(item)
             discovered_ids.add(item["karar_id"])
+        terminal.progress("listeleme", current=page, total=total_pages, discovered=len(discovered))
 
     if args.limit:
         discovered = discovered[: args.limit]
 
     results: list[dict[str, Any]] = []
     if args.workers <= 1:
-        for item in discovered:
+        for index, item in enumerate(discovered, start=1):
             try:
                 results.append(process_item(item, checkpoint=checkpoint, hash_registry=hash_registry, dry_run=args.dry_run))
             except Exception as exc:
                 log.error("Karar islenemedi: %s | %s", item["karar_id"], exc)
                 write_error_event({"source": "rekabet", "code": "item_process_failed", "karar_id": item["karar_id"], "message": str(exc)})
                 results.append({"status": "error", "had_artifact": False, "item": item, "pdf_path": "", "bytes_written": 0})
+            last_result = results[-1]
+            terminal.progress("belgeler", current=index, total=len(discovered), force=index == len(discovered), durum=last_result["status"])
     else:
         with ThreadPoolExecutor(max_workers=args.workers) as pool:
             futures = {
@@ -503,6 +512,7 @@ def main() -> None:
                 ): item
                 for item in discovered
             }
+            completed_count = 0
             for future in as_completed(futures):
                 item = futures[future]
                 try:
@@ -511,6 +521,8 @@ def main() -> None:
                     log.error("Karar islenemedi: %s | %s", item["karar_id"], exc)
                     write_error_event({"source": "rekabet", "code": "item_process_failed", "karar_id": item["karar_id"], "message": str(exc)})
                     results.append({"status": "error", "had_artifact": False, "item": item, "pdf_path": "", "bytes_written": 0})
+                completed_count += 1
+                terminal.progress("belgeler", current=completed_count, total=len(discovered), force=completed_count == len(discovered))
 
     for entry in build_page_coverage(page_to_items=page_to_items, results=results, failed_pages=failed_pages):
         coverage_report.add(entry)
@@ -536,7 +548,7 @@ def main() -> None:
             "karar_turu": item["karar_turu"],
             "source_url": item["source_url"],
             "pdf_url": item["pdf_url"],
-            "path": f"meta_{item['karar_id']}.json",
+            "path": f"metadata/meta_{item['karar_id']}.json",
         }
         for item in discovered
     ]
@@ -649,6 +661,16 @@ def main() -> None:
         dry_run_count,
         removed_registry.removed_count if full_scope_run else 0,
         removed_registry.restored_count if full_scope_run else 0,
+    )
+    terminal.summary(
+        "calistirma tamamlandi",
+        belgeler=len(discovered),
+        ok=downloaded_ok,
+        skip=skipped,
+        duplicate=duplicates,
+        fail=failed,
+        dry_run=dry_run_count,
+        sure_saniye=round((run_finished_at - run_started_at).total_seconds(), 3),
     )
 
 

@@ -202,5 +202,5 @@ def test_process_item_duplicate_is_deterministically_skipped(tmp_path, monkeypat
 
     assert first["status"] == "duplicate"
     assert second["status"] == "skip"
-    meta_payload = json.loads((tmp_path / "meta_dup-1.json").read_text(encoding="utf-8"))
+    meta_payload = json.loads((tmp_path / "metadata" / "meta_dup-1.json").read_text(encoding="utf-8"))
     assert meta_payload["pdf_status"] == "duplicate"

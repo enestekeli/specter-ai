@@ -18,6 +18,7 @@ from specter.monitoring import (
     evaluate_results,
     post_webhook_with_retry,
 )
+from specter.core import TerminalReporter
 from specter.source_registry import get_source_config, source_keys
 
 
@@ -26,6 +27,7 @@ GLOBAL_RUN_SUMMARY_FILE = ROOT_DIR / "data" / "raw" / "global_run_summary.json"
 MONITORING_STATE_FILE = ROOT_DIR / "data" / "registry" / "monitoring_state.json"
 ALERT_LOG_FILE = ROOT_DIR / "logs" / "monitoring" / "alerts.jsonl"
 RUN_ALL_LOG_DIR = ROOT_DIR / "logs" / "run_all"
+terminal = TerminalReporter("run_all", throttle_seconds=0.25)
 
 
 def source_output_dir(source: str) -> Path:
@@ -193,6 +195,13 @@ def retry_failed_results(
     for source in [result["source"] for result in updated_results if result["status"] == "failed"]:
         latest = updated_results[index_by_source[source]]
         for attempt in range(2, retries + 2):
+            terminal.warn(
+                "kaynak yeniden deneniyor",
+                kaynak=source,
+                deneme=attempt,
+                onceki_durum=latest.get("status"),
+                bekleme_saniye=retry_backoff_seconds * (attempt - 1),
+            )
             time.sleep(retry_backoff_seconds * (attempt - 1))
             latest = run_single_source(
                 source,
@@ -204,6 +213,14 @@ def retry_failed_results(
                 quiet=quiet,
             )
             updated_results[index_by_source[source]] = latest
+            terminal.info(
+                "yeniden deneme tamamlandi",
+                kaynak=source,
+                deneme=attempt,
+                durum=latest["status"],
+                durum_kaynagi=latest.get("status_origin"),
+                sure_saniye=latest.get("duration_seconds"),
+            )
             if latest["status"] != "failed":
                 break
     return updated_results
@@ -348,22 +365,39 @@ def parse_args() -> tuple[argparse.Namespace, list[str]]:
 def main() -> int:
     args, passthrough = parse_args()
     started_at = datetime.now()
+    terminal.info(
+        "toplu calistirma basladi",
+        kaynaklar=",".join(args.sources),
+        parallel=args.parallel,
+        dry_run=args.dry_run,
+        limit=args.limit,
+    )
 
     # Paralel modda birden fazla kaynak aynı anda terminale yazarsa karışır — quiet zorla
     quiet = args.quiet or args.parallel > 1
 
     results: list[dict[str, Any]] = []
     if args.parallel <= 1:
-        for source in args.sources:
-            results.append(
-                run_single_source(
-                    source,
-                    dry_run=args.dry_run,
-                    limit=args.limit,
-                    passthrough=passthrough,
-                    print_command=args.print_commands,
-                    quiet=quiet,
-                )
+        for index, source in enumerate(args.sources, start=1):
+            terminal.info("kaynak calisiyor", kaynak=source, sira=index, toplam=len(args.sources))
+            result = run_single_source(
+                source,
+                dry_run=args.dry_run,
+                limit=args.limit,
+                passthrough=passthrough,
+                print_command=args.print_commands,
+                quiet=quiet,
+            )
+            results.append(result)
+            terminal.progress(
+                "sources",
+                current=index,
+                total=len(args.sources),
+                force=True,
+                kaynak=source,
+                durum=result["status"],
+                durum_kaynagi=result.get("status_origin"),
+                sure_saniye=result["duration_seconds"],
             )
     else:
         with ThreadPoolExecutor(max_workers=args.parallel) as pool:
@@ -380,8 +414,21 @@ def main() -> int:
                 ): source
                 for source in args.sources
             }
+            completed_count = 0
             for future in as_completed(futures):
-                results.append(future.result())
+                result = future.result()
+                results.append(result)
+                completed_count += 1
+                terminal.progress(
+                    "sources",
+                    current=completed_count,
+                    total=len(args.sources),
+                    force=True,
+                    kaynak=result["source"],
+                    durum=result["status"],
+                    durum_kaynagi=result.get("status_origin"),
+                    sure_saniye=result["duration_seconds"],
+                )
         results.sort(key=lambda item: args.sources.index(item["source"]))
 
     if args.retry_failed > 0 and any(result["status"] == "failed" for result in results):
@@ -416,6 +463,16 @@ def main() -> int:
         notify(summary, mode=args.notify, target=args.notify_target)
     if args.alert and monitoring["alerts"]:
         dispatch_alerts(monitoring["alerts"], mode=args.alert, target=args.alert_target)
+
+    terminal.summary(
+        "toplu calistirma tamamlandi",
+        durum=summary["status"],
+        basarili=summary["status_counts"].get("success", 0),
+        kismi=summary["status_counts"].get("partial", 0),
+        basarisiz=summary["status_counts"].get("failed", 0),
+        uyari=len(monitoring["alerts"]),
+        sure_saniye=summary["duration_seconds"],
+    )
 
     if any(result["status"] == "failed" for result in results):
         return 1

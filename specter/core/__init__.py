@@ -10,8 +10,9 @@ from .http import build_session, get_thread_session, request_with_retry
 from .logging_utils import setup_logger
 from .lifecycle import build_manifest_index, ensure_jsonl_artifact, write_json_artifact, write_run_summary
 from .manifest import Manifest, ManifestDiff
-from .paths import SourcePaths, build_source_paths
+from .paths import SourcePaths, build_source_paths, metadata_json_path
 from .removed_registry import RemovedEvent, RemovedRegistry
+from .terminal_reporter import TerminalReporter
 
 __all__ = [
     "atomic_io",
@@ -32,11 +33,13 @@ __all__ = [
     "http",
     "Manifest",
     "ManifestDiff",
+    "metadata_json_path",
     "RemovedEvent",
     "RemovedRegistry",
     "request_with_retry",
     "setup_logger",
     "SourcePaths",
+    "TerminalReporter",
     "write_json_artifact",
     "write_run_summary",
 ]

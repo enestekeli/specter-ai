@@ -40,12 +40,14 @@ if str(ROOT_DIR) not in sys.path:
 from specter.core import (
     Checkpoint as CoreCheckpoint,
     HashRegistry as CoreHashRegistry,
+    TerminalReporter,
     atomic_write_json,
     build_manifest_index,
     build_session as core_build_session,
     detect_download_extension,
     ensure_jsonl_artifact,
     get_thread_session as core_get_thread_session,
+    metadata_json_path,
     request_with_retry as core_request_with_retry,
     setup_logger,
     write_json_artifact,
@@ -70,6 +72,7 @@ SELECT_FIELDS = (
 )
 
 OUT_DIR = Path("data/raw/aihm_turkiye_kararlari")
+METADATA_DIR = OUT_DIR / "metadata"
 CHECKPOINT_FILE = Path("data/registry/.checkpoint_aihm_turkiye.json")
 HASH_REGISTRY_FILE = Path("data/registry/.hash_registry_aihm_turkiye.json")
 LOG_FILE = Path("logs/scrapers/aihm_turkiye_kararlari.log")
@@ -96,6 +99,7 @@ log = setup_logger(
     max_bytes=LOG_MAX_BYTES,
     backup_count=LOG_BACKUP_COUNT,
 )
+terminal = TerminalReporter("aihm", throttle_seconds=0.4)
 
 
 def make_session() -> requests.Session:
@@ -180,6 +184,7 @@ def get_total_pages(session: requests.Session) -> tuple[int, int]:
     page_size = max(1, len(kararlar) or PAGE_SIZE)
     last_page = max(1, math.ceil(total / page_size))
     log.info(f"Toplam {total} karar, {last_page} sayfa ({page_size}/sayfa)")
+    terminal.info("listeleme tespit edildi", toplam=total, toplam_sayfa=last_page, sayfa_boyutu=page_size)
     return total, last_page
 
 
@@ -294,7 +299,7 @@ def isle_karar(
     if checkpoint.is_karar_done(karar_id):
         return "skip"
 
-    meta_path = OUT_DIR / f"meta_{karar_id}.json"
+    meta_path = metadata_json_path(OUT_DIR, karar_id)
     pdf_path = find_existing_document(karar_id) or (OUT_DIR / f"{karar_id}.pdf")
 
     try:
@@ -479,6 +484,7 @@ def main():
     args = parser.parse_known_args()[0]
 
     OUT_DIR.mkdir(parents=True, exist_ok=True)
+    METADATA_DIR.mkdir(parents=True, exist_ok=True)
 
     checkpoint = Checkpoint(CHECKPOINT_FILE)
     hash_registry = HashRegistry(HASH_REGISTRY_FILE)
@@ -499,6 +505,7 @@ def main():
     scan_session = make_session()
     total_records, total_pages = get_total_pages(scan_session)
     log.info(f"Toplam {total_records} kayıt / {total_pages} sayfa - indirme başlıyor...")
+    terminal.info("calistirma basladi", toplam_kayit=total_records, toplam_sayfa=total_pages, workers=args.workers, limit=args.limit or None)
 
     list_req_delay = 0.05 if args.fast else LIST_REQ_DELAY
     remote_check_enabled = not (args.fast or args.no_remote_check)
@@ -520,6 +527,7 @@ def main():
                 page_to_ids[page] = [k["karar_id"] for k in kararlar]
                 discovered_ids.update(page_to_ids[page])
                 log.info(f"Sayfa {page}/{total_pages}: {len(kararlar)} karar")
+                terminal.progress("listeleme", current=page, total=total_pages, discovered=len(discovered_ids))
                 checkpoint.mark_page(page)
                 time.sleep(list_req_delay)
             except Exception as e:
@@ -570,6 +578,16 @@ def main():
                 log.info(
                     f"Sayfa {page} tamamlandı: submit={page_submitted} "
                     f"skip={page_skipped} ok={page_ok} duplicate={page_duplicate} error={page_error}"
+                )
+                terminal.progress(
+                    "belgeler",
+                    current=min(total_submitted + skip, len(discovered_ids)),
+                    total=max(len(discovered_ids), total_submitted + skip),
+                    force=page == total_pages or limit_reached,
+                    ok=ok,
+                    skip=skip,
+                    duplicate=duplicate,
+                    error=error,
                 )
 
         log.info("Tüm sayfalar tarandı.")
@@ -670,6 +688,15 @@ def main():
                 "manifest_scope": "global",
             },
         },
+    )
+    terminal.summary(
+        "calistirma tamamlandi",
+        bulunan=len(discovered_ids),
+        ok=ok,
+        skip=skip,
+        duplicate=duplicate,
+        failed=failed_total,
+        sure_saniye=round((run_finished_at - run_started_at).total_seconds(), 3),
     )
 
 
