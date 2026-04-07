@@ -124,6 +124,14 @@ SOURCE_CONFIGS: dict[str, SourceConfig] = {
         supports_limit=True,
         timeout_seconds=7200,
     ),
+    "bddk": SourceConfig(
+        key="bddk",
+        script_path=ROOT_DIR / "sources" / "bddk" / "bddk_mevzuat_downloader.py",
+        output_subdir="bddk_mevzuat",
+        supports_dry_run=True,
+        supports_limit=True,
+        timeout_seconds=3600,
+    ),
 }
 
 
