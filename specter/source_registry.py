@@ -76,6 +76,22 @@ SOURCE_CONFIGS: dict[str, SourceConfig] = {
         supports_limit=True,
         timeout_seconds=1800,
     ),
+    "kik": SourceConfig(
+        key="kik",
+        script_path=ROOT_DIR / "sources" / "kik" / "kik_kurul_kararlari_downloader.py",
+        output_subdir="kik_kurul_kararlari",
+        supports_dry_run=True,
+        supports_limit=True,
+        timeout_seconds=2400,
+    ),
+    "spk": SourceConfig(
+        key="spk",
+        script_path=ROOT_DIR / "sources" / "spk" / "spk_bulten_downloader.py",
+        output_subdir="spk_bultenleri",
+        supports_dry_run=True,
+        supports_limit=True,
+        timeout_seconds=3600,
+    ),
     "mevzuatgov": SourceConfig(
         key="mevzuatgov",
         script_path=ROOT_DIR / "sources" / "mevzuatgov" / "mevzuatgov.py",
