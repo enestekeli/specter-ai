@@ -100,6 +100,22 @@ SOURCE_CONFIGS: dict[str, SourceConfig] = {
         supports_limit=False,
         timeout_seconds=2400,
     ),
+    "tihek": SourceConfig(
+        key="tihek",
+        script_path=ROOT_DIR / "sources" / "tihek" / "tihek_kurul_kararlari_downloader.py",
+        output_subdir="tihek_kurul_kararlari",
+        supports_dry_run=True,
+        supports_limit=True,
+        timeout_seconds=3600,
+    ),
+    "ombudsman": SourceConfig(
+        key="ombudsman",
+        script_path=ROOT_DIR / "sources" / "ombudsman" / "ombudsman_kararlari_downloader.py",
+        output_subdir="ombudsman_kararlari",
+        supports_dry_run=True,
+        supports_limit=True,
+        timeout_seconds=7200,
+    ),
 }
 
 

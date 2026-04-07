@@ -369,11 +369,12 @@ def download_pdf(
     )
     resp.raise_for_status()
 
-    ext = detect_download_extension(resp) or ".pdf"
+    content = resp.content
+    ext = detect_download_extension(content, resp.headers.get("content-type", ""), item["pdf_url"]) or ".pdf"
     final_path = OUT_DIR / f"{artifact_stem}{ext}"
     temp_path = final_path.with_suffix(ext + ".download")
 
-    atomic_write_bytes(temp_path, resp.content)
+    atomic_write_bytes(temp_path, content)
 
     result = hash_registry.check_and_register(
         temp_path,
