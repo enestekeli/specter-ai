@@ -64,6 +64,38 @@ class TestBuildSession:
         assert session.base_url == "https://example.test/base"  # type: ignore[attr-defined]
         assert calls == [("https://example.test/base", {"timeout": 7})]
 
+    def test_build_session_applies_global_proxy_env(self, monkeypatch):
+        monkeypatch.setenv("SPECTER_PROXY_URL", "http://user:pass@proxy.test:9000")
+
+        session = build_session(base_url="https://example.test/base")
+
+        assert session.proxies["http"] == "http://user:pass@proxy.test:9000"
+        assert session.proxies["https"] == "http://user:pass@proxy.test:9000"
+
+    def test_build_session_scopes_proxy_by_domain(self, monkeypatch):
+        monkeypatch.setenv("SPECTER_PROXY_URL", "http://proxy.test:9000")
+        monkeypatch.setenv("SPECTER_PROXY_DOMAINS", "karararama.danistay.gov.tr,emsal.danistay.gov.tr")
+
+        matching = build_session(base_url="https://karararama.danistay.gov.tr")
+        non_matching = build_session(base_url="https://www.anayasa.gov.tr")
+
+        assert matching.proxies["https"] == "http://proxy.test:9000"
+        assert non_matching.proxies == {}
+
+    def test_build_session_prefers_explicit_proxy_args(self, monkeypatch):
+        monkeypatch.setenv("SPECTER_PROXY_URL", "http://proxy.test:9000")
+
+        session = build_session(
+            base_url="https://example.test",
+            http_proxy="http://explicit-http.test:8000",
+            https_proxy="http://explicit-https.test:8443",
+            no_proxy="localhost,127.0.0.1",
+        )
+
+        assert session.proxies["http"] == "http://explicit-http.test:8000"
+        assert session.proxies["https"] == "http://explicit-https.test:8443"
+        assert session.proxies["no_proxy"] == "localhost,127.0.0.1"
+
     def test_get_thread_session_reuses_same_key(self):
         created = []
 

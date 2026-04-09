@@ -184,7 +184,7 @@ def get_total_pages(session: requests.Session) -> tuple[int, int, int]:
     toplam karar adedidir. Sayfa linkleri yalnızca fallback/sanity check olarak
     kullanılır.
     """
-    r = get_with_retry(session, LIST_URL.format(page=1))
+    r = get_with_retry(session, LIST_URL.format(page=1), timeout=90)
     soup = BeautifulSoup(r.text, "html.parser")
     count_text = soup.get_text(" ", strip=True)
     first_page_count = len(parse_list_page(r.text)) or DEFAULT_PAGE_SIZE
@@ -212,7 +212,7 @@ def get_total_pages(session: requests.Session) -> tuple[int, int, int]:
 def fetch_list_page(session: requests.Session, page: int, total_pages: int) -> list[dict]:
     """Liste sayfasını indir ve beklenmedik boş parse durumlarını yeniden dene."""
     url = LIST_URL.format(page=page)
-    r = get_with_retry(session, url)
+    r = get_with_retry(session, url, timeout=90)
     kararlar = parse_list_page(r.text)
 
     # Son sayfa dışında boş sonuç normal değil; checkpoint'in eksik kalmasına yol açmasın.

@@ -109,7 +109,7 @@ LIST_THROTTLE = AdaptiveThrottle(min_interval=LIST_MIN_INTERVAL, jitter_max=LIST
 
 
 def _build_session() -> requests.Session:
-    session = build_session(pool_connections=8, pool_maxsize=16)
+    session = build_session(base_url=BASE_URL, pool_connections=8, pool_maxsize=16)
     session.headers.update(
         {
             "User-Agent": (

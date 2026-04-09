@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import random
 import threading
 import time
@@ -7,6 +8,7 @@ from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 from pathlib import Path
 from typing import Callable
+from urllib.parse import urlparse
 
 import requests
 from requests.adapters import HTTPAdapter
@@ -23,6 +25,11 @@ def build_session(
     warmup_timeout: int = 15,
     pool_connections: int = 10,
     pool_maxsize: int = 20,
+    proxy_url: str | None = None,
+    http_proxy: str | None = None,
+    https_proxy: str | None = None,
+    no_proxy: str | None = None,
+    trust_env: bool = True,
 ) -> requests.Session:
     session = requests.Session()
     adapter = HTTPAdapter(pool_connections=pool_connections, pool_maxsize=pool_maxsize)
@@ -32,9 +39,74 @@ def build_session(
         session.headers.update(headers)
     if base_url:
         session.base_url = base_url  # type: ignore[attr-defined]
+    session.trust_env = trust_env
+    resolved_proxies = _resolve_proxies(
+        base_url=base_url,
+        proxy_url=proxy_url,
+        http_proxy=http_proxy,
+        https_proxy=https_proxy,
+        no_proxy=no_proxy,
+    )
+    if resolved_proxies:
+        session.proxies.update(resolved_proxies)
     if warmup and base_url:
         session.get(base_url, timeout=warmup_timeout)
     return session
+
+
+def _normalize_host_list(raw: str | None) -> set[str]:
+    if not raw:
+        return set()
+    return {item.strip().lower() for item in raw.split(",") if item.strip()}
+
+
+def _host_matches(host: str, patterns: set[str]) -> bool:
+    if not patterns:
+        return True
+    host = host.lower()
+    for pattern in patterns:
+        if host == pattern or host.endswith("." + pattern):
+            return True
+    return False
+
+
+def _resolve_proxies(
+    *,
+    base_url: str | None,
+    proxy_url: str | None,
+    http_proxy: str | None,
+    https_proxy: str | None,
+    no_proxy: str | None,
+) -> dict[str, str]:
+    env_proxy_url = os.getenv("SPECTER_PROXY_URL") or os.getenv("SPECTER_ALL_PROXY")
+    env_http_proxy = os.getenv("SPECTER_HTTP_PROXY")
+    env_https_proxy = os.getenv("SPECTER_HTTPS_PROXY")
+    env_no_proxy = os.getenv("SPECTER_NO_PROXY")
+    scoped_hosts = _normalize_host_list(os.getenv("SPECTER_PROXY_DOMAINS"))
+
+    host = ""
+    if base_url:
+        try:
+            host = (urlparse(base_url).hostname or "").lower()
+        except Exception:
+            host = ""
+
+    if scoped_hosts and host and not _host_matches(host, scoped_hosts):
+        return {}
+
+    final_proxy_url = proxy_url or env_proxy_url
+    final_http_proxy = http_proxy or env_http_proxy or final_proxy_url
+    final_https_proxy = https_proxy or env_https_proxy or final_proxy_url
+    final_no_proxy = no_proxy or env_no_proxy
+
+    proxies: dict[str, str] = {}
+    if final_http_proxy:
+        proxies["http"] = final_http_proxy
+    if final_https_proxy:
+        proxies["https"] = final_https_proxy
+    if final_no_proxy:
+        proxies["no_proxy"] = final_no_proxy
+    return proxies
 
 
 def get_thread_session(key: str, *, builder: Callable[[], requests.Session]) -> requests.Session:
