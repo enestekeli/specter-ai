@@ -20,6 +20,7 @@ from specter.monitoring import (
 )
 from specter.core import TerminalReporter
 from specter.source_registry import get_source_config, source_keys
+from specter.source_registry import readiness_levels, source_keys_by_readiness
 
 
 ROOT_DIR = Path(__file__).resolve().parent
@@ -89,8 +90,7 @@ def _tee_process(
                 fh.write(line)
                 fh.flush()
                 if terminal and live:
-                    sys.stdout.write(f"{prefix}{line}")
-                    sys.stdout.flush()
+                    _safe_terminal_write(f"{prefix}{line}")
 
     t_out = threading.Thread(target=drain, args=(proc.stdout, stdout_path, True), daemon=True)
     t_err = threading.Thread(target=drain, args=(proc.stderr, stderr_path, True), daemon=True)
@@ -112,6 +112,15 @@ def _tee_process(
             fh.write(f"\nTimed out after {timeout_seconds}s\n")
 
     return proc.returncode if not timed_out else 124, timed_out
+
+
+def _safe_terminal_write(value: str) -> None:
+    try:
+        sys.stdout.write(value)
+    except UnicodeEncodeError:
+        encoded = value.encode(sys.stdout.encoding or "utf-8", errors="replace")
+        sys.stdout.buffer.write(encoded)
+    sys.stdout.flush()
 
 
 def run_single_source(
@@ -308,8 +317,15 @@ def parse_args() -> tuple[argparse.Namespace, list[str]]:
         "--sources",
         nargs="+",
         choices=source_keys(),
-        default=source_keys(),
+        default=None,
         help="Subset of sources to run",
+    )
+    parser.add_argument(
+        "--source-status",
+        nargs="+",
+        choices=readiness_levels(),
+        default=None,
+        help="Select sources by readiness status, e.g. implemented or validated",
     )
     parser.add_argument("--dry-run", action="store_true", help="Pass dry-run to sources that support it")
     parser.add_argument("--limit", type=int, default=None, help="Pass limit to sources that support it")
@@ -362,8 +378,16 @@ def parse_args() -> tuple[argparse.Namespace, list[str]]:
     return parser.parse_known_args()
 
 
+def resolve_requested_sources(sources: list[str] | None, source_statuses: list[str] | None) -> list[str]:
+    selected: set[str] = set(sources or [])
+    for status in source_statuses or []:
+        selected.update(source_keys_by_readiness(status))
+    return sorted(selected) if selected else source_keys()
+
+
 def main() -> int:
     args, passthrough = parse_args()
+    args.sources = resolve_requested_sources(getattr(args, "sources", None), getattr(args, "source_status", None))
     started_at = datetime.now()
     terminal.info(
         "toplu calistirma basladi",

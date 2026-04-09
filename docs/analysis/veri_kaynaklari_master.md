@@ -9,7 +9,7 @@ Amac:
 
 Bu belge teknik exploit playbook'u degildir. Captcha/WAF gibi ayrintili erisim stratejileri gerekirse ayri analiz belgelerinde tutulur.
 
-Son guncelleme: 2026-04-07
+Son guncelleme: 2026-04-09
 
 ---
 
@@ -46,6 +46,25 @@ Asagidaki tablo repo'daki aktif source registry ile birebir hizalidir.
 | `rekabet` | `sources/rekabet/rekabet_kararlari_downloader.py` | `data/raw/rekabet_kurumu_kararlari` | `implemented` | Ilk kapsamli run ve coverage baseline bekleniyor |
 | `kvkk` | `sources/kvkk/kvkk_karar_ozetleri_downloader.py` | `data/raw/kvkk_kurul_karar_ozetleri` | `implemented` | Ilk dry-run gecti; ilk kapsamli baseline sonraki adim |
 | `mevzuatgov` | `sources/mevzuatgov/mevzuatgov.py` | `data/raw/mevzuatgov` | `validated` | Indirme aktif; operasyonel ozetlerin duzenli takibi gerekli |
+| `kik` | `sources/kik/kik_kurul_kararlari_downloader.py` | `data/raw/kik_kurul_kararlari` | `implemented` | ASP.NET postback akisi calisiyor; ilk baseline run ve popup-detail sertlestirmesi sonraki adim |
+| `spk` | `sources/spk/spk_bulten_downloader.py` | `data/raw/spk_bultenleri` | `validated` | Bulten akisi ve snapshot testleri var; ilk coverage baseline sonraki adim |
+| `tihek` | `sources/tihek/tihek_kurul_kararlari_downloader.py` | `data/raw/tihek_kurul_kararlari` | `implemented` | Karar akisi registry ile hizali; snapshot/regression testi sonraki iterasyonda genisletilebilir |
+| `ombudsman` | `sources/ombudsman/ombudsman_kararlari_downloader.py` | `data/raw/ombudsman_kararlari` | `validated` | DataTables akisi ve run summary kapsam sozlesmesi dogrulandi |
+| `epdk` | `sources/epdk/epdk_kurul_kararlari_downloader.py` | `data/raw/epdk_kurul_kararlari` | `validated` | Kurul karar akisi ve snapshot testleri mevcut |
+| `bddk` | `sources/bddk/bddk_mevzuat_downloader.py` | `data/raw/bddk_mevzuat` | `implemented` | Mevzuat hattinda event sozlesmesi duzeltildi; parser testleri genisletilmeli |
+| `hsk` | `sources/hsk/hsk_kararlari_downloader.py` | `data/raw/hsk_kararlari` | `validated` | Ilke kararlari ve yargi etigi kararlarinda lifecycle uyumu dogrulandi |
+| `masak` | `sources/masak/masak_duyuru_downloader.py` | `data/raw/masak_duyurulari` | `validated` | Posts ve pages API birlikte taraniyor; HTML/PDF artifact akisi testli |
+| `rtuk` | `sources/rtuk/rtuk_kararlari_downloader.py` | `data/raw/rtuk_kararlari` | `implemented` | Ilke kararlari ile arsiv PDF hatti yeni eklendi; ilk canli baseline bekleniyor |
+| `uyusmazlik` | `sources/uyusmazlik/uyusmazlik_kararlari_downloader.py` | `data/raw/uyusmazlik_mahkemesi_kararlari` | `validated` | ASP.NET GridView pagination ve PDF indirme hatti dry-run ile dogrulandi |
+| `ysk` | `sources/ysk/ysk_kararlari_downloader.py` | `data/raw/ysk_kararlari` | `validated` | Resmi `kararlar.txt` ve `ilkeKararlar.txt` exportlari uzerinden karar ve ilke kararlari dry-run ile dogrulandi |
+| `sayistay` | `sources/sayistay/sayistay_kararlari_downloader.py` | `data/raw/sayistay_kararlari` | `validated` | Daire ve Temyiz kararlari DataTables hatlari dry-run ile dogrulandi; Genel Kurul endpointi WAF nedeniyle bu fazda disarida |
+| `sigorta_tahkim` | `sources/sigorta_tahkim/sigorta_tahkim_kararlari_downloader.py` | `data/raw/sigorta_tahkim_kararlari` | `validated` | Hakem Karar Dergisi ana corpus'u ile bulten ve faaliyet raporu PDF hatlari dry-run ile dogrulandi |
+| `tbb_hakem_heyeti` | `sources/tbb_hakem_heyeti/tbb_hakem_heyeti_downloader.py` | `data/raw/tbb_hakem_heyeti` | `validated` | Yillik raporlar, teblig, basvuru formu ve bilgi brosuru acik PDF hatlari dry-run ile dogrulandi |
+| `resmi_gazete` | `sources/resmi_gazete/resmi_gazete_arsiv_downloader.py` | `data/raw/resmi_gazete_arsivi` | `validated` | `eskiler/YYYY/MM/YYYYMMDD.htm` arsiv hattindan gunluk PDF ve belge linkleri dry-run ile dogrulandi |
+| `tbmm_acik_veri` | `sources/tbmm_acik_veri/tbmm_acik_veri_downloader.py` | `data/raw/tbmm_acik_veri` | `validated` | `Son Tutanak`, `Kanun Teklifleri`, `Komisyon Raporlari`, `Kanunlar`, `Kararlar`, `Kanun Hukmunde Kararnameler`, `Cumhurbaskanligi Kararnameleri`, `Komisyon Tutanaklari`, `Genel Kurul Gundemi`, `Donemin Tutanak Metinleri/Ozetleri` ve `Gelen Kagitlar` public hatlari dogrulandi |
+| `istac` | `sources/istac/istac_hakem_kararlari_downloader.py` | `data/raw/istac_hakem_kararlari` | `validated` | `tahkim.istac.org.tr/core/hakem-kararlari` listesi ve detail sayfalarindaki page-image yuzeyi dry-run ile dogrulandi |
+| `tff_tahkim` | `sources/tff_tahkim/tff_tahkim_kararlari_downloader.py` | `data/raw/tff_tahkim_kararlari` | `validated` | `tff.org/default.aspx?pageID=445` liste sayfasi ve `pageID=247&ftxtID=` detail HTML kararlari dry-run ile dogrulandi |
+| `danistay` | `sources/danistay/danistay_kararlari_downloader.py` | `data/raw/danistay_kararlari` | `validated` | `karararama.danistay.gov.tr` public karar arama yuzeyinde daire/kurul bazli `DANISTAYKARAR` corpus'u JSON liste + JSON artifact olarak dry-run ile dogrulandi |
 
 Bu tablo `specter/source_registry.py` ile uyumlu tutulmalidir.
 
@@ -56,10 +75,10 @@ Bu tablo `specter/source_registry.py` ile uyumlu tutulmalidir.
 | Kategori | Kaynak Sayisi | Uygulama Durumu |
 |---|---|---|
 | Mevzuat | 2 ana kaynak + DETSIS destek katmani | `kms`, `mevzuatgov`, `detsis` mevcut |
-| Yuksek Yargi Kararlari | 7 | AYM mevcut, digerleri planli veya blocked |
-| Bagimsiz Kurul / Idari Otorite Kararlari | 9 | Rekabet ve KVKK mevcut, digerleri planli |
-| Yargi Kurullari | 2 | Planli |
-| ADR / Tahkim | 3 | Planli |
+| Yuksek Yargi Kararlari | 7 | AYM, Uyusmazlik ve Sayistay mevcut, digerleri planli veya blocked |
+| Bagimsiz Kurul / Idari Otorite Kararlari | 9 | Rekabet, KVKK, KIK, SPK, BDDK, MASAK, EPDK, TIHEK, Ombudsman mevcut; RTUK yeni eklendi |
+| Yargi Kurullari | 2 | HSK ve YSK mevcut |
+| ADR / Tahkim | 3 | TBB ve Sigorta Tahkim mevcut, digerleri planli |
 | Diger Ozel Kaynaklar | 3 | Planli |
 
 Not:
@@ -183,8 +202,10 @@ Graph onemi:
 
 ### 2.3 Yargitay
 
-**Scraper:** Yok  
-**Durum:** `planned`
+**Source key:** `tbb_hakem_heyeti`  
+**Scraper:** `sources/tbb_hakem_heyeti/tbb_hakem_heyeti_downloader.py`  
+**Orkestrator:** `python run_all.py --sources tbb_hakem_heyeti`  
+**Durum:** `validated`
 
 | Alan | Deger |
 |---|---|
@@ -199,32 +220,40 @@ Not:
 
 ### 2.4 Danistay
 
-**Scraper:** Yok  
-**Durum:** `planned`
+**Source key:** `danistay`  
+**Scraper:** `sources/danistay/danistay_kararlari_downloader.py`  
+**Orkestrator:** `python run_all.py --sources danistay`  
+**Durum:** `validated`
 
 | Alan | Deger |
 |---|---|
 | Veri turu | Idari yargi emsal kararlari |
+| Format | JSON liste + karar metni JSON artifact |
 | Teknik zorluk | Yuksek |
 | Oncelik | Faz 2-3 |
-| Not | Resmi Gazete ile kismi cakisma olabilir |
+| Operasyonel not | 9 Nisan 2026 itibariyla `karararama.danistay.gov.tr/?dokumanTuruAdi=DANISTAYKARAR` public yuzeyi toplam `383.173` dokuman gostermektedir; scraper daire/kurul segmentasyonu ile bu corpus'u sayfali tarar ve `getDokuman` detail karar metnini JSON artifact olarak yazar |
 
 ### 2.5 Sayistay
 
-**Scraper:** Yok  
-**Durum:** `planned`
+**Source key:** `sayistay`  
+**Scraper:** `sources/sayistay/sayistay_kararlari_downloader.py`  
+**Orkestrator:** `python run_all.py --sources sayistay`  
+**Durum:** `validated`
 
 | Alan | Deger |
 |---|---|
 | Veri turu | Kamu zarari, ihale, zimmet, rapor ve kararlar |
-| Format | PDF agirlikli |
+| Format | HTML detail sayfasi agirlikli |
 | Teknik zorluk | Orta |
 | Oncelik | Faz 2 basi |
+| Operasyonel not | `KararlarDaire` ve `KararlarTemyiz` DataTables endpointleri kapsaniyor; `KararlarGenelKurul` 8 Nisan 2026 tarihinde WAF/418 nedeniyle bu fazda disarida |
 
 ### 2.6 Uyusmazlik Mahkemesi
 
-**Scraper:** Yok  
-**Durum:** `planned`
+**Source key:** `uyusmazlik`  
+**Scraper:** `sources/uyusmazlik/uyusmazlik_kararlari_downloader.py`  
+**Orkestrator:** `python run_all.py --sources uyusmazlik`  
+**Durum:** `validated`
 
 | Alan | Deger |
 |---|---|
@@ -232,6 +261,7 @@ Not:
 | Format | HTML liste + PDF |
 | Teknik zorluk | Dusuk / orta |
 | Oncelik | Faz 2 basi |
+| Operasyonel not | ASP.NET WebForms `GridView` paging cozumu ile tum karar listesi ve `Uploads/*.pdf` artifact hatti dry-run seviyesinde dogrulandi |
 
 ### 2.7 UYAP Emsal Kararlar
 
@@ -280,20 +310,25 @@ Not:
 
 ### 3.3 KIK
 
-**Scraper:** Yok  
-**Durum:** `planned`
+**Source key:** `kik`  
+**Scraper:** `sources/kik/kik_kurul_kararlari_downloader.py`  
+**Orkestrator:** `python run_all.py --sources kik`  
+**Durum:** `implemented`
 
 | Alan | Deger |
 |---|---|
 | Veri turu | Ihale uyusmazlik ve itiraz kararlari |
 | Format | HTML / POST pagination |
 | Teknik zorluk | Orta-yuksek |
-| Oncelik | Faz 2 |
+| Oncelik | Hemen sonraki baseline |
+| Operasyonel not | ASP.NET form + pagination akisi cozuldu; modal detay/popup katmani ayri sertlestirme konusu |
 
 ### 3.4 SPK
 
-**Scraper:** Yok  
-**Durum:** `planned`
+**Source key:** `spk`  
+**Scraper:** `sources/spk/spk_bulten_downloader.py`  
+**Orkestrator:** `python run_all.py --sources spk`  
+**Durum:** `validated`
 
 | Alan | Deger |
 |---|---|
@@ -301,11 +336,14 @@ Not:
 | Format | HTML + PDF |
 | Teknik zorluk | Orta |
 | Oncelik | Faz 2 |
+| Operasyonel not | Bulten tabanli akista parser/regression testleri mevcut; ilk kapsamli baseline sonraki adim |
 
 ### 3.5 BDDK
 
-**Scraper:** Yok  
-**Durum:** `planned`
+**Source key:** `bddk`  
+**Scraper:** `sources/bddk/bddk_mevzuat_downloader.py`  
+**Orkestrator:** `python run_all.py --sources bddk`  
+**Durum:** `implemented`
 
 | Alan | Deger |
 |---|---|
@@ -313,11 +351,14 @@ Not:
 | Format | PDF |
 | Teknik zorluk | Orta |
 | Oncelik | Faz 2 |
+| Operasyonel not | Core event sozlesmesi hizalandi; snapshot/regression testleri genisletilmeli |
 
 ### 3.6 MASAK
 
-**Scraper:** Yok  
-**Durum:** `planned`
+**Source key:** `masak`  
+**Scraper:** `sources/masak/masak_duyuru_downloader.py`  
+**Orkestrator:** `python run_all.py --sources masak`  
+**Durum:** `validated`
 
 | Alan | Deger |
 |---|---|
@@ -325,12 +366,15 @@ Not:
 | Format | PDF, kismen OCR ihtiyacli |
 | Teknik zorluk | Orta |
 | Oncelik | Faz 2 |
+| Operasyonel not | Public `posts` ve `pages` API birlikte taraniyor; tekil dosya varsa indirme, yoksa HTML artifact uretiliyor |
 | DETSIS notu | Bagimsiz kaydi net degil; kurum eslesmesi ayrica dogrulanmali |
 
 ### 3.7 RTUK
 
-**Scraper:** Yok  
-**Durum:** `planned`
+**Source key:** `rtuk`  
+**Scraper:** `sources/rtuk/rtuk_kararlari_downloader.py`  
+**Orkestrator:** `python run_all.py --sources rtuk`  
+**Durum:** `implemented`
 
 | Alan | Deger |
 |---|---|
@@ -338,11 +382,14 @@ Not:
 | Format | HTML + PDF |
 | Teknik zorluk | Orta |
 | Oncelik | Faz 2 |
+| Operasyonel not | Ilke karar detail sayfalari ile yillik arsiv PDF linkleri ayni source icinde toplanir |
 
 ### 3.8 EPDK
 
-**Scraper:** Yok  
-**Durum:** `planned`
+**Source key:** `epdk`  
+**Scraper:** `sources/epdk/epdk_kurul_kararlari_downloader.py`  
+**Orkestrator:** `python run_all.py --sources epdk`  
+**Durum:** `validated`
 
 | Alan | Deger |
 |---|---|
@@ -350,11 +397,14 @@ Not:
 | Format | HTML + PDF |
 | Teknik zorluk | Orta |
 | Oncelik | Faz 2 |
+| Operasyonel not | Kurul karar akisi ve snapshot testleri dogrulandi |
 
 ### 3.9 TIHEK ve Kamu Denetciligi
 
-**Scraper:** Yok  
-**Durum:** `planned`
+**Source keyleri:** `tihek`, `ombudsman`  
+**Scraperlar:** `sources/tihek/tihek_kurul_kararlari_downloader.py`, `sources/ombudsman/ombudsman_kararlari_downloader.py`  
+**Orkestrator:** `python run_all.py --sources tihek,ombudsman`  
+**Durum:** `implemented`
 
 | Alan | Deger |
 |---|---|
@@ -362,6 +412,7 @@ Not:
 | Format | PDF agirlikli |
 | Teknik zorluk | Dusuk / orta |
 | Oncelik | Faz 2 |
+| Operasyonel not | Ombudsman DataTables akisi validated; TIHEK registry uyumu tamam, snapshot kapsami zamanla genisletilmeli |
 
 ---
 
@@ -369,8 +420,10 @@ Not:
 
 ### 4.1 YSK
 
-**Scraper:** Yok  
-**Durum:** `planned`
+**Source key:** `ysk`  
+**Scraper:** `sources/ysk/ysk_kararlari_downloader.py`  
+**Orkestrator:** `python run_all.py --sources ysk`  
+**Durum:** `validated`
 
 | Alan | Deger |
 |---|---|
@@ -378,11 +431,14 @@ Not:
 | Format | HTML + PDF |
 | Teknik zorluk | Orta |
 | Oncelik | Faz 2 |
+| Operasyonel not | Resmi `kararlar.txt` ve `ilkeKararlar.txt` JSON exportlari uzerinden karar PDF ve ilke karari HTML artifact hatti dogrulandi |
 
 ### 4.2 HSK
 
-**Scraper:** Yok  
-**Durum:** `planned`
+**Source key:** `hsk`  
+**Scraper:** `sources/hsk/hsk_kararlari_downloader.py`  
+**Orkestrator:** `python run_all.py --sources hsk`  
+**Durum:** `validated`
 
 | Alan | Deger |
 |---|---|
@@ -390,6 +446,7 @@ Not:
 | Format | HTML + PDF |
 | Teknik zorluk | Orta |
 | Oncelik | Faz 2-3 |
+| Operasyonel not | Ilke kararlari, mulga ilke kararlari ve yargi etigi kararlarinda standard lifecycle artifactlari uretiliyor |
 
 ---
 
@@ -404,31 +461,38 @@ Tahkim kaynaklari graph'ta ayri tip olarak modellenmelidir. Genel emsal agirligi
 
 | Alan | Deger |
 |---|---|
-| Veri turu | Kart, kredi ve bankacilik uyusmazlik kararlari |
+| Veri turu | Yillik faaliyet raporlari, ilgili duzenleme, basvuru formu ve bilgi brosuru |
 | Teknik zorluk | Yuksek |
 | Oncelik | Faz 2-3 |
+| Operasyonel not | 9 Nisan 2026 itibariyla resmi sitedeki acik PDF belgeler taraniyor; bireysel karar sorgusu acik ve toplu bir public endpoint vermediginden bu fazda kapsam disi |
 
 ### 5.2 Sigorta Tahkim Komisyonu
 
-**Scraper:** Yok  
-**Durum:** `planned`
+**Source key:** `sigorta_tahkim`  
+**Scraper:** `sources/sigorta_tahkim/sigorta_tahkim_kararlari_downloader.py`  
+**Orkestrator:** `python run_all.py --sources sigorta_tahkim`  
+**Durum:** `validated`
 
 | Alan | Deger |
 |---|---|
-| Veri turu | Hasar, kusur, deger kaybi ve tazminat kararlari |
-| Teknik zorluk | Orta |
+| Veri turu | Hakem karar dergileri, e-bulten ve faaliyet raporu PDF'leri |
+| Teknik zorluk | Dusuk / orta |
 | Oncelik | Faz 2 |
+| Operasyonel not | 8 Nisan 2026 itibariyla resmi `Hakem Karar Dergisi`, `Bultenler` ve `Faaliyet Raporlari` sayfalarindaki acik PDF linkleri taraniyor; bireysel karar sorgusu e-Devlet girisi gerektirdigi icin kapsam disi |
 
 ### 5.3 ISTAC ve TFF Tahkim
 
-**Scraper:** Yok  
-**Durum:** `planned`
+**Source keyleri:** `istac`, `tff_tahkim`  
+**Scraperlar:** `sources/istac/istac_hakem_kararlari_downloader.py`, `sources/tff_tahkim/tff_tahkim_kararlari_downloader.py`  
+**Orkestrator:** `python run_all.py --sources istac,tff_tahkim`  
+**Durum:** `validated`
 
 | Alan | Deger |
 |---|---|
 | Veri turu | Ticari tahkim ve spor hukuku tahkim kararlari |
 | Teknik zorluk | Orta |
 | Oncelik | Faz 3 |
+| Operasyonel not | ISTAC detail HTML ve page-image yuzeyi aktif; TFF Tahkim tarafinda `pageID=445` liste ve `ftxtID` detail HTML karar corpus'u aktif |
 
 ---
 
@@ -445,6 +509,7 @@ Tahkim kaynaklari graph'ta ayri tip olarak modellenmelidir. Genel emsal agirligi
 | Format | HTML + PDF |
 | Teknik zorluk | Dusuk / orta |
 | Oncelik | KMS sonrasinda Faz 2 |
+| Operasyonel not | 9 Nisan 2026 itibariyla arsiv `eskiler/YYYY/MM/YYYYMMDD.htm` gunluk issue sayfasi, ana PDF ve `-N` ek belge linkleri taraniyor; `main.aspx` ilan ekranlari bu ilk fazda kapsam disi |
 
 Ana deger:
 - yururluk tarihi dogrulamasi
@@ -485,23 +550,23 @@ Bu siralama sadece "hemen yaz" listesi degil, sistem etkisine gore duzenlenmisti
 | 3 | mevzuatgov | `validated` | Dusuk-orta | Konsolide metin kalitesi |
 | 4 | Rekabet | `implemented` | Dusuk | Ilk kapsamli run ile hizla deger uretir |
 | 5 | KVKK | `implemented` | Dusuk | Dusuk asili meyve, yuksek ticari deger; ilk production baseline siradaki adim |
-| 6 | Sayistay | `planned` | Orta | Kamu hukuku ve ihale acisindan degerli |
-| 7 | Uyusmazlik Mahkemesi | `planned` | Dusuk-orta | Temiz hedef, hizli kazanim |
-| 8 | KIK | `planned` | Orta-yuksek | Ihale hukuku acisindan kritik |
-| 9 | Sigorta Tahkim | `planned` | Orta | Tazminat ve nicel hukuk kullanimi icin degerli |
-| 10 | BDDK | `planned` | Orta | Finans regule alan kararlari |
-| 11 | MASAK | `planned` | Orta | OCR ve kurum esleme riski var |
-| 12 | RTUK | `planned` | Orta | Medya ve internet yayin hukuku |
-| 13 | SPK | `planned` | Orta | Sermaye piyasasi hukuku degeri yuksek |
-| 14 | EPDK | `planned` | Orta | Regule enerji sektoru icin degerli |
-| 15 | TIHEK / Ombudsman | `planned` | Dusuk-orta | Ayrimcilik ve idare hukuku verisi |
-| 16 | YSK | `planned` | Orta | Secim hukuku odagi |
-| 17 | HSK | `planned` | Orta | Ikincil oncelik |
-| 18 | Resmi Gazete | `planned` | Dusuk-orta | Temporal kaliteyi sertlestirir |
+| 6 | Sayistay | `validated` | Orta | Kamu hukuku ve ihale acisindan degerli; Daire ve Temyiz hatlari dogrulandi |
+| 7 | Uyusmazlik Mahkemesi | `validated` | Dusuk-orta | ASP.NET paging ve PDF hattinda hizli kazanim dogrulandi |
+| 8 | KIK | `implemented` | Orta-yuksek | Ihale hukuku acisindan kritik; ilk baseline run siradaki adim |
+| 9 | Sigorta Tahkim | `validated` | Orta | Hakem karar dergileri acik PDF hatti uzerinden toplaniyor |
+| 10 | BDDK | `implemented` | Orta | Finans regule alan mevzuati mevcut; parser kapsam testleri genisletilmeli |
+| 11 | MASAK | `validated` | Orta | Posts ve pages API katmani dogrulandi |
+| 12 | RTUK | `implemented` | Orta | Ilke karar + arsiv PDF hatti eklendi; ilk baseline run bekleniyor |
+| 13 | SPK | `validated` | Orta | Sermaye piyasasi bulten akisi snapshot ile dogrulandi |
+| 14 | EPDK | `validated` | Orta | Regule enerji sektoru karar akisi testli |
+| 15 | TIHEK / Ombudsman | `implemented` | Dusuk-orta | Ayrimcilik ve idare hukuku verisi; Ombudsman validated, TIHEK implemented |
+| 16 | YSK | `validated` | Orta | Secim hukuku odagi; resmi exportlar uzerinde karar hatti dogrulandi |
+| 17 | HSK | `validated` | Orta | Ilke ve yargi etigi karar akisi testli |
+| 18 | Resmi Gazete | `validated` | Dusuk-orta | Arsiv issue ve ek belge hatti temporal kalite icin kullanilabilir |
 | 19 | TBMM Acik Veri | `planned` | Dusuk | Yasama sureci baglami |
-| 20 | TBB Hakem Heyeti | `planned` | Yuksek | Javascript agirlikli erisim |
-| 21 | ISTAC / TFF Tahkim | `planned` | Orta | Niche ama degerli |
-| 22 | Danistay | `planned` | Yuksek | Teknik erisim zorlugu daha yuksek |
+| 20 | TBB Hakem Heyeti | `validated` | Yuksek | Acik PDF belge hatti toplaniyor; karar sorgu yuzeyi hala ayri problem |
+| 21 | ISTAC / TFF Tahkim | `validated` | Orta | Niche ama degerli; her iki public HTML karar hatti de dogrulandi |
+| 22 | Danistay | `validated` | Yuksek | Public karar arama corpus'u daire/kurul segmentasyonu ile alinabiliyor |
 | 23 | Yargitay | `planned` | Cok yuksek | En zor acquisition katmani |
 | - | UYAP Emsal | `blocked` | Cok yuksek | Kurumsal protokol sonrasi |
 
@@ -515,21 +580,23 @@ Asagidaki kurumlarin mevzuati buyuk olcude KMS hattindan gelir. Karar arsivleri 
 |---|---|---|---|
 | Yargitay | Var | KMS | Ayrı scraper gerekli |
 | Danistay | Var | KMS | Ayrı scraper gerekli |
-| Sayistay | Var | KMS | Ayrı scraper gerekli |
-| Uyusmazlik Mahkemesi | Var | KMS | Ayrı scraper gerekli |
+| Sayistay | Var | KMS | `sayistay` mevcut |
+| Uyusmazlik Mahkemesi | Var | KMS | `uyusmazlik` mevcut |
 | KVKK | Var | KMS | `kvkk` mevcut |
-| KIK | Var | KMS | Ayrı scraper gerekli |
-| SPK | Var | KMS | Ayrı scraper gerekli |
-| BDDK | Var | KMS | Ayrı scraper gerekli |
-| RTUK | Var | KMS | Ayrı scraper gerekli |
-| EPDK | Var | KMS | Ayrı scraper gerekli |
-| TIHEK | Var | KMS | Ayrı scraper gerekli |
-| YSK | Var | KMS | Ayrı scraper gerekli |
-| HSK | Var | KMS | Ayrı scraper gerekli |
+| KIK | Var | KMS | `kik` mevcut |
+| SPK | Var | KMS | `spk` mevcut |
+| BDDK | Var | KMS | `bddk` mevcut |
+| RTUK | Var | KMS | `rtuk` mevcut |
+| EPDK | Var | KMS | `epdk` mevcut |
+| TIHEK | Var | KMS | `tihek` mevcut |
+| YSK | Var | KMS | `ysk` mevcut |
+| HSK | Var | KMS | `hsk` mevcut |
+| Sigorta Tahkim Komisyonu | Esleme dogrulanmali | Ayrica ele alinmali | `sigorta_tahkim` mevcut |
+| Turkiye Bankalar Birligi | Var | KMS | `tbb_hakem_heyeti` mevcut |
 | TBMM | Var | KMS | Ayrı scraper gerekli |
 | Rekabet Kurumu | Var | KMS | `rekabet` mevcut |
 | AYM | Var | KMS | `aym_norm` ve `aym_siyasi_parti` mevcut |
-| MASAK | Esleme dogrulanmali | Ayrica ele alinmali | Ayrı scraper gerekli |
+| MASAK | Esleme dogrulanmali | Ayrica ele alinmali | `masak` mevcut |
 
 ---
 

@@ -225,7 +225,7 @@ def fetch_page(page: int, *, args: argparse.Namespace) -> tuple[int, list[dict[s
 
 def write_error_event(event: dict[str, Any]) -> None:
     ERRORS_FILE.parent.mkdir(parents=True, exist_ok=True)
-    atomic_append_jsonl(ERRORS_FILE, {"timestamp": datetime.now().isoformat(), **event})
+    atomic_append_jsonl(ERRORS_FILE, {"timestamp": datetime.now().isoformat(), "level": "error", **event})
 
 
 def load_meta_status(meta_path: Path) -> str:

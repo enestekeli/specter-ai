@@ -323,7 +323,7 @@ def collect_all_items(
 
 def write_error_event(event: dict[str, Any]) -> None:
     ERRORS_FILE.parent.mkdir(parents=True, exist_ok=True)
-    atomic_append_jsonl(ERRORS_FILE, {"timestamp": datetime.now().isoformat(), **event})
+    atomic_append_jsonl(ERRORS_FILE, {"timestamp": datetime.now().isoformat(), "level": "error", **event})
 
 
 def find_existing_artifact(base_stem: str) -> Path | None:
@@ -685,6 +685,12 @@ def main() -> None:
                 "limit": args.limit or None,
                 "dry_run": args.dry_run,
                 "year": args.year or None,
+            },
+            "scope": {
+                "unit_type": "year",
+                "units_total": len({item["yil"] or "unknown" for item in discovered}),
+                "units_processed": len({item["yil"] or "unknown" for item in discovered}),
+                "units_failed": 0,
             },
             "documents": {
                 "expected_total": len(discovered),

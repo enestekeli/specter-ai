@@ -282,7 +282,7 @@ def collect_liste_items(
 
 def write_error_event(event: dict[str, Any]) -> None:
     ERRORS_FILE.parent.mkdir(parents=True, exist_ok=True)
-    atomic_append_jsonl(ERRORS_FILE, {"timestamp": datetime.now().isoformat(), **event})
+    atomic_append_jsonl(ERRORS_FILE, {"timestamp": datetime.now().isoformat(), "level": "error", **event})
 
 
 def find_existing_artifact(doc_id_raw: str) -> Path | None:

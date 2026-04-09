@@ -318,7 +318,7 @@ def build_page_fields(state_fields: dict[str, str], *, year: str, target: str) -
 
 def write_error_event(event: dict[str, Any]) -> None:
     ERRORS_FILE.parent.mkdir(parents=True, exist_ok=True)
-    atomic_append_jsonl(ERRORS_FILE, {"timestamp": datetime.now().isoformat(), **event})
+    atomic_append_jsonl(ERRORS_FILE, {"timestamp": datetime.now().isoformat(), "level": "error", **event})
 
 
 def load_meta_payload(meta_path: Path) -> dict[str, Any]:

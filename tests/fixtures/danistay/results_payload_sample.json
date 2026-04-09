@@ -1,0 +1,32 @@
+{
+  "data": {
+    "data": [
+      {
+        "id": "1182843900",
+        "daireKurul": "13. Daire",
+        "esasNo": "2025/2433",
+        "kararNo": "2025/3219",
+        "kararTarihi": "21.10.2025",
+        "arananKelime": "13. Daire",
+        "index": 1
+      },
+      {
+        "id": "1199443800",
+        "daireKurul": "13. Daire",
+        "esasNo": "2025/2425",
+        "kararNo": "2025/3288",
+        "kararTarihi": "23.10.2025",
+        "arananKelime": "13. Daire",
+        "index": 2
+      }
+    ],
+    "draw": 27162,
+    "recordsTotal": 27162,
+    "recordsFiltered": 27162
+  },
+  "metadata": {
+    "FMTY": "SUCCESS",
+    "FMC": "ADALET_SUCCESS",
+    "FMTE": "İşlem başarıyla gerçekleştirildi!"
+  }
+}

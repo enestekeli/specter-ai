@@ -154,6 +154,42 @@ def test_source_output_dir_comes_from_shared_registry():
     assert path == ROOT / "data" / "raw" / "rekabet_kurumu_kararlari"
 
 
+def test_resolve_requested_sources_defaults_to_all_sources():
+    assert run_all.resolve_requested_sources(None, None) == run_all.source_keys()
+
+
+def test_resolve_requested_sources_can_expand_readiness_groups():
+    assert run_all.resolve_requested_sources(None, ["implemented"]) == ["bddk", "kik", "kms", "kvkk", "rekabet", "rtuk", "tihek"]
+
+
+def test_resolve_requested_sources_unions_explicit_and_grouped_sources():
+    assert run_all.resolve_requested_sources(["spk"], ["implemented"]) == ["bddk", "kik", "kms", "kvkk", "rekabet", "rtuk", "spk", "tihek"]
+
+
+def test_safe_terminal_write_falls_back_on_encoding_error(monkeypatch: pytest.MonkeyPatch):
+    writes: list[bytes] = []
+
+    class FakeBuffer:
+        def write(self, data: bytes):
+            writes.append(data)
+
+    class FakeStdout:
+        encoding = "cp1254"
+        buffer = FakeBuffer()
+
+        def write(self, _value: str):
+            raise UnicodeEncodeError("cp1254", "\ufffd", 0, 1, "boom")
+
+        def flush(self):
+            return None
+
+    monkeypatch.setattr(run_all.sys, "stdout", FakeStdout())
+
+    run_all._safe_terminal_write("x\ufffd")
+
+    assert writes
+
+
 def test_retry_failed_results_retries_failed_source(monkeypatch: pytest.MonkeyPatch):
     calls: list[tuple[str, int]] = []
 

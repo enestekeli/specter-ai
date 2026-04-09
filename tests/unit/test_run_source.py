@@ -54,6 +54,104 @@ def test_build_command_for_kvkk_supports_dry_run_and_limit():
     assert command[2:] == ["--dry-run", "--limit", "2", "--workers", "1"]
 
 
+def test_build_command_for_kik_supports_dry_run_and_limit():
+    command = run_source.build_command("kik", dry_run=True, limit=2, passthrough=["--workers", "1"])
+
+    assert command[1].endswith(str(Path("sources") / "kik" / "kik_kurul_kararlari_downloader.py"))
+    assert command[2:] == ["--dry-run", "--limit", "2", "--workers", "1"]
+
+
+def test_build_command_for_hsk_supports_dry_run_and_limit():
+    command = run_source.build_command("hsk", dry_run=True, limit=2, passthrough=["--workers", "1"])
+
+    assert command[1].endswith(str(Path("sources") / "hsk" / "hsk_kararlari_downloader.py"))
+    assert command[2:] == ["--dry-run", "--limit", "2", "--workers", "1"]
+
+
+def test_build_command_for_masak_supports_dry_run_and_limit():
+    command = run_source.build_command("masak", dry_run=True, limit=2, passthrough=["--workers", "1"])
+
+    assert command[1].endswith(str(Path("sources") / "masak" / "masak_duyuru_downloader.py"))
+    assert command[2:] == ["--dry-run", "--limit", "2", "--workers", "1"]
+
+
+def test_build_command_for_rtuk_supports_dry_run_and_limit():
+    command = run_source.build_command("rtuk", dry_run=True, limit=2, passthrough=["--workers", "1"])
+
+    assert command[1].endswith(str(Path("sources") / "rtuk" / "rtuk_kararlari_downloader.py"))
+    assert command[2:] == ["--dry-run", "--limit", "2", "--workers", "1"]
+
+
+def test_build_command_for_uyusmazlik_supports_dry_run_and_limit():
+    command = run_source.build_command("uyusmazlik", dry_run=True, limit=2, passthrough=["--workers", "1"])
+
+    assert command[1].endswith(str(Path("sources") / "uyusmazlik" / "uyusmazlik_kararlari_downloader.py"))
+    assert command[2:] == ["--dry-run", "--limit", "2", "--workers", "1"]
+
+
+def test_build_command_for_ysk_supports_dry_run_and_limit():
+    command = run_source.build_command("ysk", dry_run=True, limit=2, passthrough=["--workers", "1"])
+
+    assert command[1].endswith(str(Path("sources") / "ysk" / "ysk_kararlari_downloader.py"))
+    assert command[2:] == ["--dry-run", "--limit", "2", "--workers", "1"]
+
+
+def test_build_command_for_sayistay_supports_dry_run_and_limit():
+    command = run_source.build_command("sayistay", dry_run=True, limit=2, passthrough=["--workers", "1"])
+
+    assert command[1].endswith(str(Path("sources") / "sayistay" / "sayistay_kararlari_downloader.py"))
+    assert command[2:] == ["--dry-run", "--limit", "2", "--workers", "1"]
+
+
+def test_build_command_for_sigorta_tahkim_supports_dry_run_and_limit():
+    command = run_source.build_command("sigorta_tahkim", dry_run=True, limit=2, passthrough=["--workers", "1"])
+
+    assert command[1].endswith(str(Path("sources") / "sigorta_tahkim" / "sigorta_tahkim_kararlari_downloader.py"))
+    assert command[2:] == ["--dry-run", "--limit", "2", "--workers", "1"]
+
+
+def test_build_command_for_tbb_hakem_heyeti_supports_dry_run_and_limit():
+    command = run_source.build_command("tbb_hakem_heyeti", dry_run=True, limit=2, passthrough=["--workers", "1"])
+
+    assert command[1].endswith(str(Path("sources") / "tbb_hakem_heyeti" / "tbb_hakem_heyeti_downloader.py"))
+    assert command[2:] == ["--dry-run", "--limit", "2", "--workers", "1"]
+
+
+def test_build_command_for_resmi_gazete_supports_dry_run_and_limit():
+    command = run_source.build_command("resmi_gazete", dry_run=True, limit=2, passthrough=["--workers", "1"])
+
+    assert command[1].endswith(str(Path("sources") / "resmi_gazete" / "resmi_gazete_arsiv_downloader.py"))
+    assert command[2:] == ["--dry-run", "--limit", "2", "--workers", "1"]
+
+
+def test_build_command_for_tbmm_acik_veri_supports_dry_run_and_limit():
+    command = run_source.build_command("tbmm_acik_veri", dry_run=True, limit=2, passthrough=["--workers", "1"])
+
+    assert command[1].endswith(str(Path("sources") / "tbmm_acik_veri" / "tbmm_acik_veri_downloader.py"))
+    assert command[2:] == ["--dry-run", "--limit", "2", "--workers", "1"]
+
+
+def test_build_command_for_istac_supports_dry_run_and_limit():
+    command = run_source.build_command("istac", dry_run=True, limit=2, passthrough=["--workers", "1"])
+
+    assert command[1].endswith(str(Path("sources") / "istac" / "istac_hakem_kararlari_downloader.py"))
+    assert command[2:] == ["--dry-run", "--limit", "2", "--workers", "1"]
+
+
+def test_build_command_for_tff_tahkim_supports_dry_run_and_limit():
+    command = run_source.build_command("tff_tahkim", dry_run=True, limit=2, passthrough=["--workers", "1"])
+
+    assert command[1].endswith(str(Path("sources") / "tff_tahkim" / "tff_tahkim_kararlari_downloader.py"))
+    assert command[2:] == ["--dry-run", "--limit", "2", "--workers", "1"]
+
+
+def test_build_command_for_danistay_supports_dry_run_and_limit():
+    command = run_source.build_command("danistay", dry_run=True, limit=2, passthrough=["--workers", "1"])
+
+    assert command[1].endswith(str(Path("sources") / "danistay" / "danistay_kararlari_downloader.py"))
+    assert command[2:] == ["--dry-run", "--limit", "2", "--workers", "1"]
+
+
 def test_build_command_rejects_unsupported_dry_run():
     with pytest.raises(ValueError, match="does not support --dry-run"):
         run_source.build_command("aihm", dry_run=True)

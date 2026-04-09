@@ -1,0 +1,1 @@
+"""Sayistay scraper paketi."""

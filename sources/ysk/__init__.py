@@ -1,0 +1,1 @@
+"""YSK scraper paketi."""

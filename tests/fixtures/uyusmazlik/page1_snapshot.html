@@ -1,0 +1,33 @@
+<html><body>
+  <form action="./Default" id="form1" method="post">
+    <input type="hidden" name="__VIEWSTATE" value="viewstate-1" />
+    <input type="hidden" name="__VIEWSTATEGENERATOR" value="ABC123" />
+    <input type="hidden" name="__EVENTVALIDATION" value="event-1" />
+    <input type="text" name="txtSearch" value="" />
+    <input type="submit" name="btnSearch" value="Ara" />
+    <input type="radio" name="rblSearchScope" value="All" checked="checked" />
+    <table id="GridView1">
+      <tr>
+        <th>Esas Numarası</th><th>Karar Numarası</th><th>Karar Tarihi</th><th>İşlemler</th>
+      </tr>
+      <tr>
+        <td>2026/68</td><td>2026/51</td><td>16/02/2026</td>
+        <td><a href="Uploads/2026-68.pdf">Görüntüle</a> | <a href="Uploads/2026-68.pdf">İndir</a></td>
+      </tr>
+      <tr>
+        <td>2026/64</td><td>2026/53</td><td>16/02/2026</td>
+        <td><a href="Uploads/2026-64.pdf">Görüntüle</a> | <a href="Uploads/2026-64.pdf">İndir</a></td>
+      </tr>
+      <tr align="center" class="simple-pager">
+        <td colspan="4">
+          <table><tr>
+            <td class="current-page"><span>1</span></td>
+            <td><a href="javascript:__doPostBack('GridView1','Page$2')">2</a></td>
+            <td><a href="javascript:__doPostBack('GridView1','Page$3')">3</a></td>
+            <td><a class="next" href="javascript:__doPostBack('GridView1','Page$Last')">Son</a></td>
+          </tr></table>
+        </td>
+      </tr>
+    </table>
+  </form>
+</body></html>

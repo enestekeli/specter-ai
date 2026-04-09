@@ -1,0 +1,14 @@
+{
+  "draw": 1,
+  "recordsTotal": 2,
+  "recordsFiltered": 2,
+  "data": [
+    {
+      "donemiVeYasamaYili": "28/1",
+      "esasNo": "1 / 10",
+      "ohalNo": "",
+      "baskanligaGelisTarihi": "01/06/2023",
+      "ozet": "<div class=\"onerge-ozeti\">Örnek Cumhurbaşkanlığı Kararnamesi özeti<span class=\"line\"></span><div class=\"row\"><div class=\"col-md-8\">Son Durumu : KOMİSYONDA</div><div class=\"col-md-4 text-right\"><a href=\"/Yasama/CumhurbaskanligiKararnamesi/abc123\">Diğer Bilgiler</a></div></div></div>"
+    }
+  ]
+}
