@@ -27,6 +27,13 @@ def test_build_command_renamed_aym_source_uses_new_path():
     assert command[2:] == ["--limit", "5"]
 
 
+def test_build_command_for_aym_bireysel_emsal_supports_dry_run_and_limit():
+    command = run_source.build_command("aym_bireysel_emsal", dry_run=True, limit=2, passthrough=["--workers", "1"])
+
+    assert command[1].endswith(str(Path("sources") / "aym" / "aym_bireysel_emsal_downloader.py"))
+    assert command[2:] == ["--dry-run", "--limit", "2", "--workers", "1"]
+
+
 def test_build_command_for_detsis_uses_canonical_source_path():
     command = run_source.build_command("detsis", passthrough=["run-all", "--workers", "2"])
 

@@ -124,6 +124,8 @@ def _build_hsk_session() -> requests.Session:
             "Referer": BASE_URL,
         }
     )
+    # hsk.gov.tr ve adminpanel.hsk.gov.tr zinciri doğrulanamayan sertifika kullanıyor
+    session.verify = False
     return session
 
 
@@ -141,6 +143,7 @@ def fetch_html(url: str) -> str:
         max_retries=3,
         backoff_base=0.75,
         retry_statuses={429, 500, 502, 503, 504},
+        verify=False,
     )
     response.raise_for_status()
     return response.text
@@ -331,6 +334,7 @@ def download_resource(
         backoff_base=0.75,
         stream=True,
         retry_statuses={429, 500, 502, 503, 504},
+        verify=False,
     )
     response.raise_for_status()
     content = response.content

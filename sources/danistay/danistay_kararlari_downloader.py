@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import random
 import re
 import sys
 import time
@@ -61,24 +62,26 @@ LOG_FILE = Path("logs/scrapers/danistay_kararlari.log")
 ERRORS_FILE = OUT_DIR / "errors.jsonl"
 REMOVED_DOCS_FILE = OUT_DIR / "removed_docs.jsonl"
 
-MAX_WORKERS = int(os.getenv("DANISTAY_MAX_WORKERS", "4"))
+MAX_WORKERS = int(os.getenv("DANISTAY_MAX_WORKERS", "2"))
 REQUEST_TIMEOUT = int(os.getenv("DANISTAY_TIMEOUT", "60"))
-LIST_DELAY = float(os.getenv("DANISTAY_LIST_DELAY", "0.08"))
-DOC_DELAY = float(os.getenv("DANISTAY_DOC_DELAY", "0.05"))
+LIST_DELAY = float(os.getenv("DANISTAY_LIST_DELAY", "0.5"))
+DOC_DELAY = float(os.getenv("DANISTAY_DOC_DELAY", "2.0"))
 PAGE_SIZE = int(os.getenv("DANISTAY_PAGE_SIZE", "100"))
 MAX_PAGE_SIZE = 100
-LIST_MIN_INTERVAL = float(os.getenv("DANISTAY_LIST_MIN_INTERVAL", "0.2"))
-LIST_RETRY_BASE = float(os.getenv("DANISTAY_LIST_RETRY_BASE", "1.5"))
-LIST_RETRY_MAX = float(os.getenv("DANISTAY_LIST_RETRY_MAX", "20"))
+LIST_MIN_INTERVAL = float(os.getenv("DANISTAY_LIST_MIN_INTERVAL", "1.0"))
+LIST_RETRY_BASE = float(os.getenv("DANISTAY_LIST_RETRY_BASE", "3.0"))
+LIST_RETRY_MAX = float(os.getenv("DANISTAY_LIST_RETRY_MAX", "60"))
 LIST_MAX_RETRIES = int(os.getenv("DANISTAY_LIST_MAX_RETRIES", "8"))
+LIST_JITTER_MAX = float(os.getenv("DANISTAY_LIST_JITTER_MAX", "0"))
 
 log = setup_logger(__name__, log_file=LOG_FILE)
 terminal = TerminalReporter("danistay", throttle_seconds=0.4)
 
 
 class AdaptiveThrottle:
-    def __init__(self, *, min_interval: float) -> None:
+    def __init__(self, *, min_interval: float, jitter_max: float = 0.0) -> None:
         self.min_interval = max(0.0, min_interval)
+        self.jitter_max = max(0.0, jitter_max)
         self._lock = Lock()
         self._next_allowed_at = 0.0
         self._cooldown_until = 0.0
@@ -90,7 +93,8 @@ class AdaptiveThrottle:
                 target = max(self._next_allowed_at, self._cooldown_until)
                 wait_for = target - now
                 if wait_for <= 0:
-                    self._next_allowed_at = now + self.min_interval
+                    jitter = random.uniform(0.0, self.jitter_max) if self.jitter_max else 0.0
+                    self._next_allowed_at = now + self.min_interval + jitter
                     return
             time.sleep(min(wait_for, 0.5))
 
@@ -101,7 +105,7 @@ class AdaptiveThrottle:
             self._cooldown_until = max(self._cooldown_until, time.monotonic() + seconds)
 
 
-LIST_THROTTLE = AdaptiveThrottle(min_interval=LIST_MIN_INTERVAL)
+LIST_THROTTLE = AdaptiveThrottle(min_interval=LIST_MIN_INTERVAL, jitter_max=LIST_JITTER_MAX)
 
 
 def _build_session() -> requests.Session:
@@ -287,8 +291,8 @@ def fetch_document_html(item: dict[str, Any]) -> str:
         "GET",
         item["detail_url"],
         timeout=REQUEST_TIMEOUT,
-        max_retries=3,
-        backoff_base=0.75,
+        max_retries=5,
+        backoff_base=3.0,
         retry_statuses={429, 500, 502, 503, 504},
     )
     response.raise_for_status()

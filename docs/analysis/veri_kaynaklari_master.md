@@ -42,6 +42,7 @@ Asagidaki tablo repo'daki aktif source registry ile birebir hizalidir.
 | `aihm` | `sources/aihm/aihm_downloader.py` | `data/raw/aihm_turkiye_kararlari` | `validated` | Teknik olarak oturmus; kapsam buyutme ayri konu |
 | `aym_norm` | `sources/aym/aym_norm_downloader.py` | `data/raw/aym_norm_kararlar` | `validated` | Sistemsel onceligi yuksek |
 | `aym_siyasi_parti` | `sources/aym/aym_siyasi_parti_downloader.py` | `data/raw/aym_siyasi_parti_kararlari` | `validated` | run summary ve kapsam takibi duzenli izlenmeli |
+| `aym_bireysel_emsal` | `sources/aym/aym_bireysel_emsal_downloader.py` | `data/raw/aym_bireysel_emsal_kararlari` | `validated` | Kabul edilebilirlik emsal kategorileri ve karar JSON artifact'lari dry-run ile dogrulandi |
 | `detsis` | `sources/detsis/detsis_kaysis_pipeline.py` | `data/raw/detsis_kaysis` | `validated` | Kaynak kesfi ve KMS evreni icin destekleyici ana pipeline |
 | `rekabet` | `sources/rekabet/rekabet_kararlari_downloader.py` | `data/raw/rekabet_kurumu_kararlari` | `implemented` | Ilk kapsamli run ve coverage baseline bekleniyor |
 | `kvkk` | `sources/kvkk/kvkk_karar_ozetleri_downloader.py` | `data/raw/kvkk_kurul_karar_ozetleri` | `implemented` | Ilk dry-run gecti; ilk kapsamli baseline sonraki adim |

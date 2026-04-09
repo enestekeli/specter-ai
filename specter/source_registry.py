@@ -53,6 +53,14 @@ SOURCE_CONFIGS: dict[str, SourceConfig] = {
         supports_limit=True,
         timeout_seconds=1800,
     ),
+    "aym_bireysel_emsal": SourceConfig(
+        key="aym_bireysel_emsal",
+        script_path=ROOT_DIR / "sources" / "aym" / "aym_bireysel_emsal_downloader.py",
+        output_subdir="aym_bireysel_emsal_kararlari",
+        supports_dry_run=True,
+        supports_limit=True,
+        timeout_seconds=3600,
+    ),
     "detsis": SourceConfig(
         key="detsis",
         script_path=ROOT_DIR / "sources" / "detsis" / "detsis_kaysis_pipeline.py",
