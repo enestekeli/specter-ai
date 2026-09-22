@@ -18,11 +18,15 @@ def atomic_write_json(path: Path, payload: dict[str, Any] | list[Any], *, indent
 
 
 def atomic_write_bytes(path: Path, content: bytes) -> None:
+    import shutil
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     part_path = path.with_suffix(path.suffix + ".part")
     part_path.write_bytes(content)
-    part_path.replace(path)
+    try:
+        os.replace(part_path, path)
+    except OSError:
+        shutil.move(str(part_path), str(path))
 
 
 def atomic_append_jsonl(path: Path, record: dict[str, Any], *, fsync: bool = False) -> None:

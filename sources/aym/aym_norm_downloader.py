@@ -23,8 +23,6 @@ import sys
 import json
 import time
 import math
-import random
-import hashlib
 import logging
 import argparse
 import threading
@@ -32,7 +30,6 @@ import os
 from datetime import datetime
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from logging.handlers import RotatingFileHandler
 
 import requests
 from bs4 import BeautifulSoup
@@ -42,6 +39,8 @@ if str(ROOT_DIR) not in sys.path:
 
 from specter.core import (
     Checkpoint as CoreCheckpoint,
+    CoverageEntry,
+    CoverageReport,
     HashRegistry as CoreHashRegistry,
     TerminalReporter,
     atomic_write_json,
@@ -71,10 +70,11 @@ PDF_URL_PATTERNS = [
     BASE_URL + "/Dosyalar/Kararlar/KararPDF/K.{year}-{no}.nrm.pdf",
 ]
 
-OUT_DIR           = Path("data/raw/aym_norm_kararlar")
+OUT_DIR           = Path("data/raw/kararlar/aym_norm")
 METADATA_DIR      = OUT_DIR / "metadata"
 CHECKPOINT_FILE   = Path("data/registry/.checkpoint_aym.json")
 HASH_REGISTRY_FILE = Path("data/registry/.hash_registry_aym.json")
+COVERAGE_REPORT_FILE = Path("data/registry/.coverage_report_aym_norm.json")
 LOG_FILE          = Path("logs/scrapers/aym_norm_kararlar.log")
 MISSING_REPORT_FILE = Path("logs/scrapers/missing_kararlar.json")
 
@@ -748,6 +748,7 @@ def main():
 
     checkpoint    = Checkpoint(CHECKPOINT_FILE)
     hash_registry = HashRegistry(HASH_REGISTRY_FILE)
+    coverage_report = CoverageReport(COVERAGE_REPORT_FILE)
     if args.reset:
         checkpoint.reset()
         log.info("Checkpoint sıfırlandı.")
@@ -883,44 +884,21 @@ def main():
     run_finished_at = datetime.now()
     completed_total = len(checkpoint.karar_set)
     failed_total = max(error - duplicate, 0)
-    coverage_status = "tam" if completed_total == total_records else "eksik"
-    write_json_artifact(
-        OUT_DIR,
-        "coverage_report.json",
-        payload={
-            "generated_at": run_finished_at.isoformat(),
-            "summary": {
-                "unit_count": 1,
-                "tam": 1 if coverage_status == "tam" else 0,
-                "eksik": 1 if coverage_status == "eksik" else 0,
-                "fazla": 0,
-                "bos_parse": 0,
-                "hata": 0,
-                "expected_total": total_records,
-                "parsed_total": len(discovered_ids),
-                "ok_total": ok,
-                "skip_total": skip,
-                "duplicate_total": duplicate,
-                "fail_total": failed_total,
-                "unknown_type_total": 0,
-            },
-            "items": [
-                {
-                    "source_key": "aym_norm",
-                    "source_label": "AYM Norm",
-                    "expected_count": total_records,
-                    "parsed_count": completed_total,
-                    "ok": ok,
-                    "skip": skip,
-                    "duplicate": duplicate,
-                    "fail": failed_total,
-                    "unknown_type": 0,
-                    "coverage_status": coverage_status,
-                    "has_failures": failed_total > 0,
-                }
-            ],
-        },
+    coverage_report.add(
+        CoverageEntry(
+            source_key="aym_norm",
+            source_label="AYM Norm",
+            expected_count=total_records,
+            parsed_count=completed_total,
+            ok=ok,
+            skip=skip,
+            duplicate=duplicate,
+            fail=failed_total,
+            has_failures=failed_total > 0,
+        )
     )
+    coverage_payload = coverage_report.save()
+    write_json_artifact(OUT_DIR, "coverage_report.json", payload=coverage_payload)
     ensure_jsonl_artifact(OUT_DIR, "errors.jsonl")
     write_json_artifact(
         OUT_DIR,
@@ -953,7 +931,7 @@ def main():
                 "failed": failed_total,
                 "bytes_written": sum(f.stat().st_size for f in OUT_DIR.rglob("*.pdf")),
             },
-            "coverage": {"status_counts": {"tam": 1 if coverage_status == "tam" else 0, "eksik": 1 if coverage_status == "eksik" else 0, "fazla": 0, "bos_parse": 0, "hata": 0}},
+            "coverage": {"status_counts": {status: sum(1 for e in coverage_report.entries() if e.coverage_status == status) for status in ("tam", "eksik", "fazla", "bos_parse", "hata")}},
             "artifacts": {
                 "coverage_report": "coverage_report.json",
                 "errors": "errors.jsonl",
@@ -975,7 +953,7 @@ def main():
 def _print_summary(checkpoint: Checkpoint):
     data = checkpoint.data
     log.info("=" * 60)
-    log.info(f"TAMAMLANDI — Özet:")
+    log.info("TAMAMLANDI — Özet:")
     log.info(f"  Toplam karar : {data['toplam_karar']}")
     log.info(f"  Toplam PDF   : {data['toplam_pdf']}")
 

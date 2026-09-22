@@ -180,8 +180,8 @@ def test_request_with_retry_retries_and_returns(monkeypatch: pytest.MonkeyPatch)
     client = FakeClient([retry_error, FakeResponse(status_code=200, json_data={"ok": True})])
     sleeps = []
 
-    monkeypatch.setattr(pipeline_mod.random, "uniform", lambda a, b: 0.0)
-    monkeypatch.setattr(pipeline_mod.time, "sleep", lambda delay: sleeps.append(delay))
+    monkeypatch.setattr("specter.core.http.random.uniform", lambda a, b: 0.0)
+    monkeypatch.setattr("specter.core.http.time.sleep", lambda delay: sleeps.append(delay))
 
     response = pipeline_mod.request_with_retry("GET", "https://example.com", session=client)
 

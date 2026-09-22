@@ -6,6 +6,8 @@ import argparse
 import json
 import os
 import re
+import shutil
+import subprocess
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -47,7 +49,7 @@ from specter.core.http import request_with_retry
 
 BASE_URL = "https://kararlar.uyusmazlik.gov.tr"
 LIST_URL = BASE_URL + "/Default"
-OUT_DIR = Path("data/raw/uyusmazlik_mahkemesi_kararlari")
+OUT_DIR = Path("data/raw/kararlar/uyusmazlik_mahkemesi")
 CHECKPOINT_FILE = Path("data/registry/.checkpoint_uyusmazlik.json")
 HASH_REGISTRY_FILE = Path("data/registry/.hash_registry_uyusmazlik.json")
 COVERAGE_REPORT_FILE = Path("data/registry/uyusmazlik_coverage_report.json")
@@ -61,6 +63,7 @@ MAX_WORKERS = int(os.getenv("UYUSMAZLIK_MAX_WORKERS", "3"))
 REQUEST_TIMEOUT = int(os.getenv("UYUSMAZLIK_TIMEOUT", "90"))
 PAGE_DELAY = float(os.getenv("UYUSMAZLIK_PAGE_DELAY", "0.15"))
 DOC_DELAY = float(os.getenv("UYUSMAZLIK_DOC_DELAY", "0.1"))
+PDFTOTEXT_CMD = shutil.which("pdftotext")
 
 log = setup_logger(__name__, log_file=LOG_FILE)
 terminal = TerminalReporter("uyusmazlik", throttle_seconds=0.4)
@@ -129,6 +132,22 @@ def slugify(value: str) -> str:
     return normalized.strip("_")[:120] or "karar"
 
 
+def normalize_search_text(value: str) -> str:
+    normalized = normalize_space(value).lower().replace("i̇", "i")
+    return normalized.translate(
+        str.maketrans(
+            {
+                "ı": "i",
+                "ü": "u",
+                "ğ": "g",
+                "ş": "s",
+                "ö": "o",
+                "ç": "c",
+            }
+        )
+    )
+
+
 def build_doc_id(esas_no: str, karar_no: str) -> str:
     year_part = re.sub(r"[^\d]", "_", esas_no or "").strip("_")
     karar_part = re.sub(r"[^\d]", "_", karar_no or "").strip("_")
@@ -141,6 +160,89 @@ def to_iso_date(value: str) -> str:
         return ""
     day, month, year = match.groups()
     return f"{year}-{month}-{day}"
+
+
+def detect_pdf_text_tool() -> str | None:
+    return PDFTOTEXT_CMD
+
+
+def extract_text_from_pdf(pdf_path: Path, *, page_limit: int = 2) -> str:
+    pdftotext_cmd = detect_pdf_text_tool()
+    if not pdftotext_cmd or not pdf_path.exists():
+        return ""
+    try:
+        completed = subprocess.run(
+            [pdftotext_cmd, "-f", "1", "-l", str(page_limit), "-layout", str(pdf_path), "-"],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="ignore",
+            check=False,
+            timeout=30,
+        )
+    except Exception:
+        return ""
+    if completed.returncode != 0:
+        return ""
+    return normalize_space(completed.stdout)
+
+
+def classify_decision_text(text: str) -> dict[str, Any]:
+    normalized = normalize_space(text)
+    upper = normalized.upper()
+    lower = normalize_search_text(normalized)
+
+    uyusmazlik_turu = "bilinmiyor"
+    if "HÜKÜM UYUŞMAZLIĞI" in upper or "HUKUM UYUSMAZLIGI" in upper:
+        uyusmazlik_turu = "hukum_uyusmazligi"
+    elif "GÖREV UYUŞMAZLIĞI" in upper or "GOREV UYUSMAZLIGI" in upper:
+        uyusmazlik_turu = "gorev_uyusmazligi"
+    elif "YARGI YOLU UYUŞMAZLIĞI" in upper or "YARGI YOLU" in upper:
+        uyusmazlik_turu = "gorev_uyusmazligi"
+
+    uyusmazlik_polaritesi = "bilinmiyor"
+    if "OLUMLU GÖREV UYUŞMAZLIĞI" in upper or "OLUMLU HÜKÜM UYUŞMAZLIĞI" in upper:
+        uyusmazlik_polaritesi = "olumlu"
+    elif "OLUMSUZ GÖREV UYUŞMAZLIĞI" in upper or "OLUMSUZ HÜKÜM UYUŞMAZLIĞI" in upper:
+        uyusmazlik_polaritesi = "olumsuz"
+
+    yargi_kollari: list[str] = []
+    branch_patterns = (
+        ("adli", ("adli yargi", "iş mahkemesi", "asliye hukuk", "ceza mahkemesi", "hukuk mahkemesi")),
+        ("idari", ("idari yargi", "idare mahkemesi", "idare mahkemesinde", "idare mahkemesi karari")),
+        ("vergi", ("vergi mahkemesi", "vergi yargi", "vergi yargisi")),
+        ("askeri", ("askeri yargi", "askeri mahkeme", "askeri yuksek")),
+    )
+    for branch_key, needles in branch_patterns:
+        if any(needle in lower for needle in needles):
+            yargi_kollari.append(branch_key)
+
+    sonuc_yargi_kolu = ""
+    summary_patterns = (
+        ("adli", re.compile(r"ADL[İI]\s+YARGI\s+YER[İI]NDE\s+g[öo]r[üu]lmesi", re.IGNORECASE)),
+        ("idari", re.compile(r"[İI]DAR[İI]\s+YARGI\s+YER[İI]NDE\s+g[öo]r[üu]lmesi", re.IGNORECASE)),
+        ("vergi", re.compile(r"VERG[İI]\s+YARGI\s+YER[İI]NDE\s+g[öo]r[üu]lmesi|VERG[İI]\s+MAHKEMES[İI]", re.IGNORECASE)),
+        ("askeri", re.compile(r"ASKER[İI]\s+YARGI\s+YER[İI]NDE\s+g[öo]r[üu]lmesi", re.IGNORECASE)),
+    )
+    for branch_key, pattern in summary_patterns:
+        if pattern.search(normalized):
+            sonuc_yargi_kolu = branch_key
+            break
+
+    excerpt = normalized[:800]
+    return {
+        "uyusmazlik_turu": uyusmazlik_turu,
+        "uyusmazlik_polaritesi": uyusmazlik_polaritesi,
+        "yargi_kollari": yargi_kollari,
+        "sonuc_yargi_kolu": sonuc_yargi_kolu,
+        "ozet_excerpt": excerpt,
+        "text_extracted": bool(normalized),
+    }
+
+
+def extract_pdf_classification(pdf_path: Path) -> dict[str, Any]:
+    text = extract_text_from_pdf(pdf_path)
+    return classify_decision_text(text)
 
 
 def extract_form_state(html: str) -> dict[str, str]:
@@ -365,6 +467,7 @@ def process_item(
         return {"status": "skip", "had_artifact": existing_artifact is not None, "item": item, "bytes_written": 0}
 
     if existing_artifact is not None and not dry_run and not hash_registry.has_changed(existing_artifact, doc_id):
+        classification = extract_pdf_classification(existing_artifact)
         payload = dict(item)
         payload.update(
             {
@@ -372,6 +475,7 @@ def process_item(
                 "saved_at": datetime.now().isoformat(),
                 "artifact_status": "existing",
                 "saved_extension": existing_artifact.suffix.lower(),
+                "classification": classification,
             }
         )
         atomic_write_json(meta_path, payload)
@@ -394,12 +498,17 @@ def process_item(
     dl = download_resource(item, artifact_stem=artifact_stem, hash_registry=hash_registry)
     artifact_status = str(dl["status"])
     payload = dict(item)
+    classification: dict[str, Any] = {}
+    saved_path = dl.get("saved_path", "")
+    if saved_path:
+        classification = extract_pdf_classification(Path(saved_path))
     payload.update(
         {
-            "saved_path": dl.get("saved_path", ""),
+            "saved_path": saved_path,
             "saved_at": datetime.now().isoformat(),
             "artifact_status": artifact_status,
             "saved_extension": dl.get("saved_extension", ""),
+            "classification": classification,
         }
     )
     if artifact_status == "duplicate":

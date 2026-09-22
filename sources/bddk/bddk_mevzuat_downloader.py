@@ -114,7 +114,7 @@ LISTE_CONFIGS: list[dict[str, Any]] = [
 # DD.MM.YYYY - KARAR_NO formatı
 _RE_KARAR = re.compile(r"^\(\s*(\d{2}\.\d{2}\.\d{4})\s*-\s*(\d+)\s*\)\s+(.+)$", re.DOTALL)
 
-OUT_DIR = Path("data/raw/bddk_mevzuat")
+OUT_DIR = Path("data/raw/mevzuatlar/bddk_mevzuat")
 CHECKPOINT_FILE = Path("data/registry/.checkpoint_bddk.json")
 HASH_REGISTRY_FILE = Path("data/registry/.hash_registry_bddk.json")
 COVERAGE_REPORT_FILE = Path("data/registry/bddk_coverage_report.json")

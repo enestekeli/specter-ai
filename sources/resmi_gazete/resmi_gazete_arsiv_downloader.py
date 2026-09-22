@@ -47,7 +47,7 @@ from specter.core.http import request_with_retry
 
 
 BASE_URL = "https://www.resmigazete.gov.tr"
-OUT_DIR = Path("data/raw/resmi_gazete_arsivi")
+OUT_DIR = Path("data/raw/mevzuatlar/resmi_gazete")
 CHECKPOINT_FILE = Path("data/registry/.checkpoint_resmi_gazete.json")
 HASH_REGISTRY_FILE = Path("data/registry/.hash_registry_resmi_gazete.json")
 COVERAGE_REPORT_FILE = Path("data/registry/resmi_gazete_coverage_report.json")

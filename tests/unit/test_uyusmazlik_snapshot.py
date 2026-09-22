@@ -56,3 +56,35 @@ def test_is_full_scope_run_false_when_filtered():
     args = argparse.Namespace(limit=1, dry_run=False)
 
     assert uy_mod.is_full_scope_run(args) is False
+
+
+def test_classify_decision_text_extracts_gorev_and_adli():
+    text = """
+    T.C. UYUŞMAZLIK MAHKEMESİ
+    OLUMLU GÖREV UYUŞMAZLIĞI
+    ÖZET: ... davanın, ADLİ YARGI YERİNDE görülmesi gerektiği hk.
+    """
+
+    result = uy_mod.classify_decision_text(text)
+
+    assert result["uyusmazlik_turu"] == "gorev_uyusmazligi"
+    assert result["uyusmazlik_polaritesi"] == "olumlu"
+    assert result["sonuc_yargi_kolu"] == "adli"
+    assert "adli" in result["yargi_kollari"]
+
+
+def test_classify_decision_text_extracts_hukum_and_vergi():
+    text = """
+    Uyuşmazlık Mahkemesi
+    OLUMSUZ HÜKÜM UYUŞMAZLIĞI
+    ÖZET: ... vergi mahkemesi kararı ile asliye hukuk mahkemesi kararı arasında ...
+    davanın VERGİ YARGI YERİNDE görülmesi gerektiği hk.
+    """
+
+    result = uy_mod.classify_decision_text(text)
+
+    assert result["uyusmazlik_turu"] == "hukum_uyusmazligi"
+    assert result["uyusmazlik_polaritesi"] == "olumsuz"
+    assert result["sonuc_yargi_kolu"] == "vergi"
+    assert "vergi" in result["yargi_kollari"]
+    assert "adli" in result["yargi_kollari"]

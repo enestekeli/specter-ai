@@ -46,7 +46,7 @@ from specter.core.http import request_with_retry
 BASE_URL = "https://www.tff.org"
 LIST_URL = BASE_URL + "/default.aspx?pageID=445"
 
-OUT_DIR = Path("data/raw/tff_tahkim_kararlari")
+OUT_DIR = Path("data/raw/kararlar/tff_tahkim")
 CHECKPOINT_FILE = Path("data/registry/.checkpoint_tff_tahkim.json")
 HASH_REGISTRY_FILE = Path("data/registry/.hash_registry_tff_tahkim.json")
 COVERAGE_REPORT_FILE = Path("data/registry/tff_tahkim_coverage_report.json")

@@ -47,7 +47,7 @@ from specter.core.http import request_with_retry
 BASE_URL = "https://www.rekabet.gov.tr"
 LIST_URL = BASE_URL + "/tr/Kararlar"
 
-OUT_DIR = Path("data/raw/rekabet_kurumu_kararlari")
+OUT_DIR = Path("data/raw/kararlar/rekabet_kurumu")
 CHECKPOINT_FILE = Path("data/registry/.checkpoint_rekabet.json")
 HASH_REGISTRY_FILE = Path("data/registry/.hash_registry_rekabet.json")
 COVERAGE_REPORT_FILE = Path("data/registry/rekabet_coverage_report.json")

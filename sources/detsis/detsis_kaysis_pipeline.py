@@ -18,10 +18,8 @@ from __future__ import annotations
 
 import argparse
 import json
-import random
 import re
 import threading
-import time
 import unicodedata
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -36,6 +34,8 @@ if str(ROOT_IMPORT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_IMPORT_DIR))
 
 from specter.core import (
+    CoverageEntry,
+    CoverageReport,
     TerminalReporter,
     atomic_write_bytes as core_atomic_write_bytes,
     atomic_write_json as core_atomic_write_json,
@@ -54,7 +54,7 @@ from specter.core import (
 ROOT_DIR = Path(__file__).resolve().parents[2]
 CONFIG_DIR = ROOT_DIR / "config"
 EDEVLET_FILE = CONFIG_DIR / "edevlet_kurumlar.json"
-RAW_DIR = ROOT_DIR / "data" / "raw" / "detsis_kaysis"
+RAW_DIR = ROOT_DIR / "data" / "raw" / "mevzuatlar" / "detsis_kurum_envanteri"
 
 BASE = "https://yetkiliapi.detsis.gov.tr/api/backoffice/unauthorizedaccessdata"
 HEADERS = {
@@ -985,42 +985,26 @@ def resolve_presets(arg: str | None) -> list[str]:
 def main() -> None:
     run_started_at = datetime.now()
     args = parse_args()
+    RAW_DIR.mkdir(parents=True, exist_ok=True)
+    coverage_report = CoverageReport(Path("data/registry/.coverage_report_detsis.json"))
 
     def finalize_lifecycle(command: str, summary: dict, *, manifest_count: int = 0) -> None:
         run_finished_at = datetime.now()
-        coverage_payload = {
-            "generated_at": run_finished_at.isoformat(),
-            "summary": {
-                "unit_count": 1,
-                "tam": 1,
-                "eksik": 0,
-                "fazla": 0,
-                "bos_parse": 0,
-                "hata": 0,
-                "expected_total": int(summary.get("processed_total", summary.get("master_total", summary.get("kurum_total", 0)))),
-                "parsed_total": int(summary.get("processed_total", summary.get("master_total", summary.get("kurum_total", 0)))),
-                "ok_total": int(summary.get("downloaded_total", summary.get("mevzuatli_kurum", summary.get("master_total", 0)))),
-                "skip_total": int(summary.get("skipped_existing_total", 0)),
-                "duplicate_total": 0,
-                "fail_total": int(summary.get("parse_error_total", summary.get("hata", 0))),
-                "unknown_type_total": 0,
-            },
-            "items": [
-                {
-                    "source_key": f"detsis_kaysis:{command}",
-                    "source_label": f"DETSIS KAYSIS {command}",
-                    "expected_count": int(summary.get("processed_total", summary.get("master_total", summary.get("kurum_total", 0)))),
-                    "parsed_count": int(summary.get("processed_total", summary.get("master_total", summary.get("kurum_total", 0)))),
-                    "ok": int(summary.get("downloaded_total", summary.get("mevzuatli_kurum", summary.get("master_total", 0)))),
-                    "skip": int(summary.get("skipped_existing_total", 0)),
-                    "duplicate": 0,
-                    "fail": int(summary.get("parse_error_total", summary.get("hata", 0))),
-                    "unknown_type": 0,
-                    "coverage_status": "tam",
-                    "has_failures": int(summary.get("parse_error_total", summary.get("hata", 0))) > 0,
-                }
-            ],
-        }
+        has_failures = int(summary.get("parse_error_total", summary.get("hata", 0))) > 0
+        coverage_report.add(
+            CoverageEntry(
+                source_key=f"detsis:{command}",
+                source_label=f"DETSIS {command}",
+                expected_count=int(summary.get("processed_total", summary.get("master_total", summary.get("kurum_total", 0)))),
+                parsed_count=int(summary.get("processed_total", summary.get("master_total", summary.get("kurum_total", 0)))),
+                ok=int(summary.get("downloaded_total", summary.get("mevzuatli_kurum", summary.get("master_total", 0)))),
+                skip=int(summary.get("skipped_existing_total", 0)),
+                duplicate=0,
+                fail=int(summary.get("parse_error_total", summary.get("hata", 0))),
+                has_failures=has_failures,
+            )
+        )
+        coverage_payload = coverage_report.save()
         write_json_artifact(RAW_DIR, "coverage_report.json", payload=coverage_payload)
         ensure_jsonl_artifact(RAW_DIR, "errors.jsonl")
         write_json_artifact(
@@ -1054,7 +1038,7 @@ def main() -> None:
                     "failed": int(summary.get("parse_error_total", summary.get("hata", 0))),
                     "bytes_written": 0,
                 },
-                "coverage": {"status_counts": {"tam": 1, "eksik": 0, "fazla": 0, "bos_parse": 0, "hata": 0}},
+                "coverage": {"status_counts": {status: sum(1 for e in coverage_report.entries() if e.coverage_status == status) for status in ("tam", "eksik", "fazla", "bos_parse", "hata")}},
                 "artifacts": {
                     "coverage_report": "coverage_report.json",
                     "errors": "errors.jsonl",

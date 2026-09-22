@@ -1,7 +1,13 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 
-import os, json, hashlib, asyncio, aiohttp, aiofiles, re
+import os
+import json
+import hashlib
+import asyncio
+import aiohttp
+import aiofiles
+import re
 from pathlib import Path
 from bs4 import BeautifulSoup
 

@@ -63,7 +63,7 @@ PDF_URL_FMT     = BASE_URL + "/MevzuatMetin/{tur}.{tertip}.{no}.pdf"
 DOC_URL_FMT     = BASE_URL + "/MevzuatMetin/{tur}.{tertip}.{no}.doc"
 BROWSE_URL_FMT  = BASE_URL + "/mevzuat?MevzuatNo={no}&MevzuatTur={tur}&MevzuatTertip={tertip}"
 
-DATA_DIR            = Path("data/raw/mevzuatgov")
+DATA_DIR            = Path("data/raw/mevzuatlar/mevzuatgov")
 CHECKPOINT_FILE     = Path("data/registry/.checkpoint_mevzuatgov.json")
 HASH_REGISTRY_FILE  = Path("data/registry/.hash_registry_mevzuatgov.json")
 REMOVED_DOCS_FILE   = Path("data/registry/removed_docs_mevzuatgov.jsonl")
@@ -642,7 +642,7 @@ def build_dt_body(start: int, length: int, draw: int = 1) -> dict:
     }
 
 
-async def fetch_all_doc_list(session: aiohttp.ClientSession) -> list[dict]:
+async def fetch_all_doc_list(session: aiohttp.ClientSession, limit: int | None = None) -> list[dict]:
     """
     DataTables API'yi paginate ederek tüm dokümanları çek.
     MevzuatTur=0, GenelArama=True.
@@ -776,6 +776,9 @@ async def fetch_all_doc_list(session: aiohttp.ClientSession) -> list[dict]:
                 "direct_url":     direct_url,
                 "browse_url":     browse_url_val,
             })
+
+            if limit is not None and len(docs) >= limit:
+                return docs
 
         start += len(batch)
         draw  += 1
@@ -1085,6 +1088,7 @@ async def isle_tumu(
     removed_registry: RemovedDocsRegistry,
     coverage_report:  CoverageReport,
     dry_run:          bool = False,
+    limit:            int | None = None,
     doc_workers:      int  = FILE_CONC,
 ):
     connector = aiohttp.TCPConnector(limit=doc_workers + 4, ssl=False)
@@ -1096,7 +1100,7 @@ async def isle_tumu(
 
         # ── Listeleme ──────────────────────────────────────────────────────────
         logger.info("[GENEL] Tüm mevzuat listesi çekiliyor (MevzuatTur=0, GenelArama=True)...")
-        fresh_docs = await fetch_all_doc_list(session)
+        fresh_docs = await fetch_all_doc_list(session, limit=limit)
 
         if not fresh_docs:
             logger.warning("[GENEL] Hiç doküman bulunamadı — indirme iptal.")
@@ -1352,7 +1356,7 @@ async def isle_tumu(
         failed=toplam_stats.get("failed", 0) + toplam_stats.get("write_error", 0),
         boyut_mb=mb,
     )
-        logger.info(f"  INDIRME TAMAMLANDI")
+        logger.info("  INDIRME TAMAMLANDI")
         logger.info(f"  Toplam listelenen : {toplam:,}")
         logger.info(f"  Coverage          : processed {total_processed:,} / expected {total_expected:,}")
         logger.info(f"  Coverage raporu   : {COVERAGE_REPORT_FILE}")
@@ -1394,6 +1398,7 @@ def main():
     parser = argparse.ArgumentParser(description="Specter.ai — mevzuat.gov.tr Async Downloader v2")
     parser.add_argument("--dry-run",     action="store_true",
                         help="İndirmeden listele")
+    parser.add_argument("--limit", type=int, default=None, help="Listeleme/indirme icin belge limiti")
     parser.add_argument("--reset",       action="store_true",
                         help="Checkpoint sıfırla")
     args = parser.parse_known_args()[0]
@@ -1413,7 +1418,7 @@ def main():
 
     logger.info("=" * 65)
     logger.info("  Specter.ai — mevzuat.gov.tr Async Downloader v2")
-    logger.info(f"  Sorgu modu  : MevzuatTur=0, GenelArama=True")
+    logger.info("  Sorgu modu  : MevzuatTur=0, GenelArama=True")
     logger.info(f"  Semaphore   : {FILE_CONC} eş zamanlı indirme")
     logger.info(f"  Çıktı dizini: {DATA_DIR.resolve()}")
     logger.info(f"  Dry-run     : {args.dry_run}")
@@ -1428,7 +1433,7 @@ def main():
                 headers=build_session_headers(),
                 timeout=TIMEOUT,
             ) as session:
-                docs = await fetch_all_doc_list(session)
+                docs = await fetch_all_doc_list(session, limit=args.limit)
                 logger.info(f"\nToplam {len(docs)} doküman listelendi")
                 tur_sayim: dict[int, int] = {}
                 for d in docs:
@@ -1438,12 +1443,87 @@ def main():
                 logger.info("\nİlk 5 doküman:")
                 for d in docs[:5]:
                     logger.info(f"  {d['doc_id']} — {d['mevzuat_adi'][:70]} | RG: {d['rg_tarihi']}")
-        asyncio.run(_dry())
+                return docs, tur_sayim
+        docs, tur_sayim = asyncio.run(_dry())
+        run_finished_at = datetime.now()
+        type_manifests = [
+            {
+                "unit_key": tur_slug_for(kodu),
+                "unit_label": tur_adi_for(kodu),
+                "document_count": sayi,
+            }
+            for kodu, sayi in sorted(tur_sayim.items())
+        ]
+        write_json_artifact(
+            DATA_DIR,
+            "coverage_report.json",
+            payload={
+                "generated_at": run_finished_at.isoformat(),
+                "summary": {
+                    "unit_count": len(type_manifests),
+                    "expected_total": len(docs),
+                    "parsed_total": len(docs),
+                    "ok_total": 0,
+                    "skip_total": 0,
+                    "duplicate_total": 0,
+                    "fail_total": 0,
+                    "dry_run_total": len(docs),
+                },
+                "items": type_manifests,
+            },
+        )
+        ensure_jsonl_artifact(DATA_DIR, "errors.jsonl")
+        ensure_jsonl_artifact(DATA_DIR, "removed_docs.jsonl")
+        write_json_artifact(
+            DATA_DIR,
+            "manifest.json",
+            payload=build_manifest_index(
+                source="mevzuatgov",
+                manifest_scope="dry_run",
+                unit_type="type",
+                manifests=type_manifests,
+                generated_at=run_finished_at.isoformat(),
+            ),
+        )
+        write_run_summary(
+            DATA_DIR,
+            {
+                "source": "mevzuatgov",
+                "run_started_at": run_started_at.isoformat(),
+                "run_finished_at": run_finished_at.isoformat(),
+                "status": "success",
+                "duration_seconds": round((run_finished_at - run_started_at).total_seconds(), 3),
+                "mode": {"dry_run": True, "limit": args.limit},
+                "scope": {
+                    "unit_type": "type",
+                    "units_total": len(type_manifests),
+                    "units_processed": len(type_manifests),
+                    "units_failed": 0,
+                },
+                "documents": {
+                    "expected_total": len(docs),
+                    "discovered_total": len(docs),
+                    "downloaded_ok": 0,
+                    "skipped": 0,
+                    "duplicates": 0,
+                    "failed": 0,
+                    "bytes_written": 0,
+                },
+                "coverage": {"status_counts": {"tam": 0, "eksik": 0, "fazla": 0, "bos_parse": 0, "hata": 0}},
+                "artifacts": {
+                    "coverage_report": "coverage_report.json",
+                    "errors": "errors.jsonl",
+                    "removed_docs": "removed_docs.jsonl",
+                    "manifest_scope": "dry_run",
+                },
+            },
+        )
         return
 
     asyncio.run(isle_tumu(
         checkpoint, hash_registry, removed_registry, coverage_report,
         dry_run=args.dry_run,
+        limit=args.limit,
         doc_workers=FILE_CONC,
     ))
 
@@ -1488,7 +1568,7 @@ def main():
             "run_finished_at": run_finished_at.isoformat(),
             "status": "success",
             "duration_seconds": round((run_finished_at - run_started_at).total_seconds(), 3),
-            "mode": {"dry_run": args.dry_run},
+            "mode": {"dry_run": args.dry_run, "limit": args.limit},
             "scope": {
                 "unit_type": "type",
                 "units_total": len(manifest_entries),

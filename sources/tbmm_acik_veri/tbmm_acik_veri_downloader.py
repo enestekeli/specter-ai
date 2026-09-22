@@ -17,7 +17,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime
 from pathlib import Path
 from typing import Any
-from urllib.parse import parse_qs, urlencode, urljoin, urlparse
+from urllib.parse import parse_qs, urljoin, urlparse
 
 import requests
 from bs4 import BeautifulSoup
@@ -79,7 +79,7 @@ CBK_DATA_URL = BASE_URL + "/Yasama/Cumhurbaskanligi-Kararnamaleri-Sonuc-Sayfa"
 KOMISYON_TUTANAKLARI_URL = BASE_URL + "/Tutanaklar/KomisyonTutanaklari"
 GENEL_KURUL_GUNDEMI_URL = BASE_URL + "/Gundem/GenelKurulGundemi"
 
-OUT_DIR = Path("data/raw/tbmm_acik_veri")
+OUT_DIR = Path("data/raw/mevzuatlar/tbmm_acik_veri")
 CHECKPOINT_FILE = Path("data/registry/.checkpoint_tbmm_acik_veri.json")
 HASH_REGISTRY_FILE = Path("data/registry/.hash_registry_tbmm_acik_veri.json")
 COVERAGE_REPORT_FILE = Path("data/registry/tbmm_acik_veri_coverage_report.json")

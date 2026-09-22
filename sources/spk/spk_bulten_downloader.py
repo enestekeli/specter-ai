@@ -68,7 +68,7 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 BASE_URL = "https://www.spk.gov.tr"
 PAST_YEARS_INDEX_URL = BASE_URL + "/spk-bultenleri/gecmis-yillara-ait-bultenler"
 
-OUT_DIR = Path("data/raw/spk_bultenleri")
+OUT_DIR = Path("data/raw/kararlar/spk_bulten")
 CHECKPOINT_FILE = Path("data/registry/.checkpoint_spk.json")
 HASH_REGISTRY_FILE = Path("data/registry/.hash_registry_spk.json")
 COVERAGE_REPORT_FILE = Path("data/registry/spk_coverage_report.json")
@@ -273,7 +273,6 @@ def collect_year_slugs(*, year_filter: str = "") -> list[str]:
             break
 
         soup = BeautifulSoup(html, "html.parser")
-        found_new = False
         for a in soup.select("a[href]"):
             href = a.get("href", "")
             m = re.search(r"gecmis-yillara-ait-bultenler/(\d{4}-yili-spk-bultenleri)", href)
@@ -282,7 +281,6 @@ def collect_year_slugs(*, year_filter: str = "") -> list[str]:
                 if slug not in seen:
                     slugs.append(slug)
                     seen.add(slug)
-                    found_new = True
 
         if not _has_next_page(html):
             break

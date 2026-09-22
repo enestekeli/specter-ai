@@ -66,7 +66,7 @@ DOC_URL          = BASE_KMS + "/Home/Goster/{doc_id}"
 KURUMLAR_FILE      = "config/kurumlar_mevzuatli.json"
 DETSIS_MASTER_FILE = Path("config/detsis_master_kurumlar.json")
 DETSIS_STATUS_FILE = Path("config/detsis_mevzuat_durumu.json")
-DATA_DIR           = Path("data/raw/mevzuat")
+DATA_DIR           = Path("data/raw/mevzuatlar/kms_mevzuat")
 CHECKPOINT_FILE    = Path("data/registry/.checkpoint_kms.json")
 HASH_REGISTRY_FILE = Path("data/registry/.hash_registry_kms.json")
 REMOVED_DOCS_FILE  = Path("data/registry/removed_docs.jsonl")
@@ -1084,7 +1084,7 @@ def main():
     dw = args.doc_workers
 
     logger.info("=" * 65)
-    logger.info(f"  Specter.ai — KMS Mevzuat Downloader")
+    logger.info("  Specter.ai — KMS Mevzuat Downloader")
     logger.info(f"  Kurum thread    : {args.workers}  |  Doc thread/kurum: {dw}")
     logger.info(f"  Gecikme         : liste {DELAY_MIN}-{DELAY_MAX}s  |  PDF {PDF_DELAY_MIN}-{PDF_DELAY_MAX}s" +
                 (f"  (factor={args.delay_factor})" if args.delay_factor != 1.0 else ""))
@@ -1104,12 +1104,91 @@ def main():
 
     if args.dry_run:
         logger.info("DRY RUN — dokümanlar listeleniyor, indirilmiyor")
+        dry_run_items = []
         for k in kurumlar[:5]:
             session = build_session()
             docs = fetch_kurum_doc_list(session, k["kaysis_id"])
+            dry_run_items.append({"kurum_id": k["kaysis_id"], "kurum_adi": k["name"], "document_count": len(docs)})
             logger.info(f"\n{k['name']}: {len(docs)} doküman")
             for d in docs[:3]:
                 logger.info(f"  [{d['kategori']}] {d['baslik'][:70]} | RG: {d['rg_tarih']}")
+        run_finished_at = datetime.now()
+        write_json_artifact(
+            DATA_DIR,
+            "coverage_report.json",
+            payload={
+                "generated_at": run_finished_at.isoformat(),
+                "summary": {
+                    "unit_count": len(dry_run_items),
+                    "expected_total": toplam_beklenen,
+                    "parsed_total": sum(item["document_count"] for item in dry_run_items),
+                    "ok_total": 0,
+                    "skip_total": 0,
+                    "duplicate_total": 0,
+                    "fail_total": 0,
+                    "dry_run_total": sum(item["document_count"] for item in dry_run_items),
+                },
+                "items": dry_run_items,
+            },
+        )
+        ensure_jsonl_artifact(DATA_DIR, "errors.jsonl")
+        ensure_jsonl_artifact(DATA_DIR, "removed_docs.jsonl")
+        write_json_artifact(
+            DATA_DIR,
+            "manifest.json",
+            payload=build_manifest_index(
+                source="kms",
+                manifest_scope="dry_run",
+                unit_type="institution",
+                manifests=[
+                    {
+                        "unit_key": str(item["kurum_id"]),
+                        "unit_label": item["kurum_adi"],
+                        "document_count": item["document_count"],
+                    }
+                    for item in dry_run_items
+                ],
+                generated_at=run_finished_at.isoformat(),
+            ),
+        )
+        write_run_summary(
+            DATA_DIR,
+            {
+                "source": "kms",
+                "run_started_at": run_started_at.isoformat(),
+                "run_finished_at": run_finished_at.isoformat(),
+                "status": "success",
+                "duration_seconds": round((run_finished_at - run_started_at).total_seconds(), 3),
+                "mode": {
+                    "dry_run": True,
+                    "limit": args.limit,
+                    "kurum": args.kurum,
+                    "manifest_ttl_days": args.manifest_ttl_days,
+                },
+                "scope": {
+                    "unit_type": "institution",
+                    "units_total": len(kurumlar),
+                    "units_processed": len(dry_run_items),
+                    "units_failed": 0,
+                },
+                "documents": {
+                    "expected_total": toplam_beklenen,
+                    "discovered_total": sum(item["document_count"] for item in dry_run_items),
+                    "downloaded_ok": 0,
+                    "skipped": 0,
+                    "duplicates": 0,
+                    "failed": 0,
+                    "bytes_written": 0,
+                },
+                "coverage": {"status_counts": {"tam": 0, "eksik": 0, "fazla": 0, "bos_parse": 0, "hata": 0}},
+                "artifacts": {
+                    "coverage_report": "coverage_report.json",
+                    "errors": "errors.jsonl",
+                    "removed_docs": "removed_docs.jsonl",
+                    "manifest_scope": "dry_run",
+                },
+            },
+        )
         return
 
     ttl = args.manifest_ttl_days
@@ -1199,28 +1278,28 @@ def main():
         failed=toplam_fail,
         sure_saniye=round((datetime.now() - run_started_at).total_seconds(), 3),
     )
-    logger.info(f"  ✅ İNDİRME TAMAMLANDI")
+    logger.info("  ✅ İNDİRME TAMAMLANDI")
     logger.info(f"  İşlenen kurum   : {len(kurum_sonuclari)}")
     logger.info(f"  Atlanan kurum   : {stats['atlanan']}")
     logger.info(f"  Coverage        : parse {toplam_parsed:,} / beklenen {toplam_expected:,}")
     logger.info(f"  Coverage durum  : tam {coverage_tam} | eksik {coverage_eksik} | fazla {coverage_fazla} | bos {coverage_bos}")
     logger.info(f"  Coverage raporu : {COVERAGE_REPORT_FILE}")
-    logger.info(f"  ─────────────────────────────────────────")
+    logger.info("  ─────────────────────────────────────────")
     logger.info(f"  İndirilen (ok)  : {toplam_ok:,}")
     logger.info(f"  Atlanan (skip)  : {toplam_skip:,}")
     logger.info(f"  Duplicate       : {toplam_dup:,}")
     logger.info(f"  Toplam boyut    : {toplam_mb:.1f} MB")
-    logger.info(f"  ─────────────────────────────────────────")
+    logger.info("  ─────────────────────────────────────────")
     logger.info(f"  Başarısız       : {toplam_fail:,}")
     logger.info(f"  Yazma hatası    : {toplam_write_err:,}")
     logger.info(f"  Boş HTML        : {toplam_empty_html:,}")
     logger.info(f"  Bilinmeyen tip  : {toplam_unk:,}")
-    logger.info(f"  ─────────────────────────────────────────")
+    logger.info("  ─────────────────────────────────────────")
     if removed_registry.removed_count:
         logger.info(f"  ⚠ Silinen dok.  : {removed_registry.removed_count} (toplam arşivde)")
     if removed_registry.restored_count:
         logger.info(f"  ✓ Geri dönen dok: {removed_registry.restored_count}")
-    logger.info(f"  ─────────────────────────────────────────")
+    logger.info("  ─────────────────────────────────────────")
     # Hatalı kurumlar
     basarisiz = [s for s in kurum_sonuclari if s.get("fail", 0) > 0]
     if basarisiz:

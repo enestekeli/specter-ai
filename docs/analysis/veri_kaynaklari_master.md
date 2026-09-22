@@ -76,11 +76,11 @@ Bu tablo `specter/source_registry.py` ile uyumlu tutulmalidir.
 | Kategori | Kaynak Sayisi | Uygulama Durumu |
 |---|---|---|
 | Mevzuat | 2 ana kaynak + DETSIS destek katmani | `kms`, `mevzuatgov`, `detsis` mevcut |
-| Yuksek Yargi Kararlari | 7 | AYM, Uyusmazlik ve Sayistay mevcut, digerleri planli veya blocked |
+| Yuksek Yargi Kararlari | 7 | AYM, Danistay, Sayistay, Uyusmazlik mevcut; Yargitay planli, UYAP Emsal blocked |
 | Bagimsiz Kurul / Idari Otorite Kararlari | 9 | Rekabet, KVKK, KIK, SPK, BDDK, MASAK, EPDK, TIHEK, Ombudsman mevcut; RTUK yeni eklendi |
 | Yargi Kurullari | 2 | HSK ve YSK mevcut |
-| ADR / Tahkim | 3 | TBB ve Sigorta Tahkim mevcut, digerleri planli |
-| Diger Ozel Kaynaklar | 3 | Planli |
+| ADR / Tahkim | 4 | TBB, Sigorta Tahkim, ISTAC ve TFF Tahkim mevcut |
+| Diger Ozel Kaynaklar | 3 | Resmi Gazete ve TBMM mevcut; e-Devlet degerlendirme asamasinda |
 
 Not:
 - Yuksek yargi grubunda AYM Norm, AYM Siyasi Parti, Yargitay, Danistay, Sayistay, Uyusmazlik Mahkemesi ve UYAP Emsal birlikte sayilir.
@@ -112,8 +112,8 @@ Operasyonel karar:
 
 ### 1.1 KAYSIS / KMS
 
-**Source key:** `kms`  
-**Scraper:** `sources/kms/mevzuat_downloader.py`  
+**Source key:** `kms`
+**Scraper:** `sources/kms/mevzuat_downloader.py`
 **Orkestrator:** `python run_all.py --sources kms`
 
 Turkiye'deki kamu kurumlarinin yururlukteki ve mulga mevzuatini tasiyan ana kurumsal corpus.
@@ -134,8 +134,8 @@ DETSIS iliskisi:
 
 ### 1.2 mevzuat.gov.tr Konsolide Metinler
 
-**Source key:** `mevzuatgov`  
-**Scraper:** `sources/mevzuatgov/mevzuatgov.py`  
+**Source key:** `mevzuatgov`
+**Scraper:** `sources/mevzuatgov/mevzuatgov.py`
 **Orkestrator:** `python run_all.py --sources mevzuatgov`
 
 Konsolide metin ihtiyacini karsilar. KMS'teki daginik degisiklik belgelerine gore kullaniciya daha dogrudan deger uretir.
@@ -150,8 +150,8 @@ Konsolide metin ihtiyacini karsilar. KMS'teki daginik degisiklik belgelerine gor
 
 ### 1.3 DETSIS / KAYSIS Discovery Katmani
 
-**Source key:** `detsis`  
-**Scraper:** `sources/detsis/detsis_kaysis_pipeline.py`  
+**Source key:** `detsis`
+**Scraper:** `sources/detsis/detsis_kaysis_pipeline.py`
 **Orkestrator:** `python run_all.py --sources detsis`
 
 Bu katman dogrudan karar corpusu degil; KMS hedef kurum evrenini, kurumsal baglantilari ve kapsama analizini saglar.
@@ -171,8 +171,8 @@ Bu grup emsal ictihat omurgasidir.
 
 ### 2.1 Anayasa Mahkemesi - Norm Denetimi
 
-**Source key:** `aym_norm`  
-**Scraper:** `sources/aym/aym_norm_downloader.py`  
+**Source key:** `aym_norm`
+**Scraper:** `sources/aym/aym_norm_downloader.py`
 **Orkestrator:** `python run_all.py --sources aym_norm`
 
 | Alan | Deger |
@@ -189,8 +189,8 @@ Graph onemi:
 
 ### 2.2 Anayasa Mahkemesi - Siyasi Parti Kararlari
 
-**Source key:** `aym_siyasi_parti`  
-**Scraper:** `sources/aym/aym_siyasi_parti_downloader.py`  
+**Source key:** `aym_siyasi_parti`
+**Scraper:** `sources/aym/aym_siyasi_parti_downloader.py`
 **Orkestrator:** `python run_all.py --sources aym_siyasi_parti`
 
 | Alan | Deger |
@@ -203,10 +203,8 @@ Graph onemi:
 
 ### 2.3 Yargitay
 
-**Source key:** `tbb_hakem_heyeti`  
-**Scraper:** `sources/tbb_hakem_heyeti/tbb_hakem_heyeti_downloader.py`  
-**Orkestrator:** `python run_all.py --sources tbb_hakem_heyeti`  
-**Durum:** `validated`
+**Scraper:** Yok
+**Durum:** `planned`
 
 | Alan | Deger |
 |---|---|
@@ -214,16 +212,18 @@ Graph onemi:
 | Tahmini hacim | Cok yuksek |
 | Teknik zorluk | Cok yuksek |
 | Oncelik | Danistay yaklasimi kanitlandiktan sonra |
+| Bekletme nedeni | Cloudflare/hCaptcha/WAF riski; once public batch ve KMS baseline stabil olmali |
 
 Not:
 - Bu belge erisim bypass ayrintilarini tutmaz.
 - Gerekirse ayri acquisition risk belgesinde tutulur.
+- Kenar backlog icin `docs/operations/acquisition_backlog.md` dosyasina bak.
 
 ### 2.4 Danistay
 
-**Source key:** `danistay`  
-**Scraper:** `sources/danistay/danistay_kararlari_downloader.py`  
-**Orkestrator:** `python run_all.py --sources danistay`  
+**Source key:** `danistay`
+**Scraper:** `sources/danistay/danistay_kararlari_downloader.py`
+**Orkestrator:** `python run_all.py --sources danistay`
 **Durum:** `validated`
 
 | Alan | Deger |
@@ -236,9 +236,9 @@ Not:
 
 ### 2.5 Sayistay
 
-**Source key:** `sayistay`  
-**Scraper:** `sources/sayistay/sayistay_kararlari_downloader.py`  
-**Orkestrator:** `python run_all.py --sources sayistay`  
+**Source key:** `sayistay`
+**Scraper:** `sources/sayistay/sayistay_kararlari_downloader.py`
+**Orkestrator:** `python run_all.py --sources sayistay`
 **Durum:** `validated`
 
 | Alan | Deger |
@@ -251,9 +251,9 @@ Not:
 
 ### 2.6 Uyusmazlik Mahkemesi
 
-**Source key:** `uyusmazlik`  
-**Scraper:** `sources/uyusmazlik/uyusmazlik_kararlari_downloader.py`  
-**Orkestrator:** `python run_all.py --sources uyusmazlik`  
+**Source key:** `uyusmazlik`
+**Scraper:** `sources/uyusmazlik/uyusmazlik_kararlari_downloader.py`
+**Orkestrator:** `python run_all.py --sources uyusmazlik`
 **Durum:** `validated`
 
 | Alan | Deger |
@@ -266,7 +266,7 @@ Not:
 
 ### 2.7 UYAP Emsal Kararlar
 
-**Scraper:** Yok  
+**Scraper:** Yok
 **Durum:** `blocked`
 
 | Alan | Deger |
@@ -275,6 +275,7 @@ Not:
 | Teknik zorluk | Cok yuksek |
 | Block nedeni | Bakanlik protokolu / kurumsal erisim sureci |
 | Karar | Resmi erisim modeli netlesmeden beklet |
+| Kenar backlog | `docs/operations/acquisition_backlog.md` |
 
 ---
 
@@ -282,8 +283,8 @@ Not:
 
 ### 3.1 Rekabet Kurumu
 
-**Source key:** `rekabet`  
-**Scraper:** `sources/rekabet/rekabet_kararlari_downloader.py`  
+**Source key:** `rekabet`
+**Scraper:** `sources/rekabet/rekabet_kararlari_downloader.py`
 **Orkestrator:** `python run_all.py --sources rekabet`
 
 | Alan | Deger |
@@ -294,11 +295,25 @@ Not:
 | Durum | `implemented` |
 | Operasyonel not | Ilk kapsamli run, baseline ve coverage takibi gerekli |
 
+### 3.1.1 Rekabet Yargi Kararlari
+
+**Source key:** `rekabet_yargi`
+**Scraper:** `sources/rekabet/rekabet_yargi_kararlari_downloader.py`
+**Orkestrator:** `python run_source.py --source rekabet_yargi`
+
+| Alan | Deger |
+|---|---|
+| Veri turu | Dava detaylari ve mahkeme safahat kararlari |
+| Format | Dava detaylari JSON, safahat belgeleri PDF |
+| Bot korumasi | Dusuk / yok |
+| Durum | `validated` |
+| Operasyonel not | `Davalar` ve `Safahatlar` public yuzeyleri ayri corpus olarak toplanir |
+
 ### 3.2 KVKK
 
-**Source key:** `kvkk`  
-**Scraper:** `sources/kvkk/kvkk_karar_ozetleri_downloader.py`  
-**Orkestrator:** `python run_all.py --sources kvkk`  
+**Source key:** `kvkk`
+**Scraper:** `sources/kvkk/kvkk_karar_ozetleri_downloader.py`
+**Orkestrator:** `python run_all.py --sources kvkk`
 **Durum:** `implemented`
 
 | Alan | Deger |
@@ -311,9 +326,9 @@ Not:
 
 ### 3.3 KIK
 
-**Source key:** `kik`  
-**Scraper:** `sources/kik/kik_kurul_kararlari_downloader.py`  
-**Orkestrator:** `python run_all.py --sources kik`  
+**Source key:** `kik`
+**Scraper:** `sources/kik/kik_kurul_kararlari_downloader.py`
+**Orkestrator:** `python run_all.py --sources kik`
 **Durum:** `implemented`
 
 | Alan | Deger |
@@ -326,9 +341,9 @@ Not:
 
 ### 3.4 SPK
 
-**Source key:** `spk`  
-**Scraper:** `sources/spk/spk_bulten_downloader.py`  
-**Orkestrator:** `python run_all.py --sources spk`  
+**Source key:** `spk`
+**Scraper:** `sources/spk/spk_bulten_downloader.py`
+**Orkestrator:** `python run_all.py --sources spk`
 **Durum:** `validated`
 
 | Alan | Deger |
@@ -341,9 +356,9 @@ Not:
 
 ### 3.5 BDDK
 
-**Source key:** `bddk`  
-**Scraper:** `sources/bddk/bddk_mevzuat_downloader.py`  
-**Orkestrator:** `python run_all.py --sources bddk`  
+**Source key:** `bddk`
+**Scraper:** `sources/bddk/bddk_mevzuat_downloader.py`
+**Orkestrator:** `python run_all.py --sources bddk`
 **Durum:** `implemented`
 
 | Alan | Deger |
@@ -356,9 +371,9 @@ Not:
 
 ### 3.6 MASAK
 
-**Source key:** `masak`  
-**Scraper:** `sources/masak/masak_duyuru_downloader.py`  
-**Orkestrator:** `python run_all.py --sources masak`  
+**Source key:** `masak`
+**Scraper:** `sources/masak/masak_duyuru_downloader.py`
+**Orkestrator:** `python run_all.py --sources masak`
 **Durum:** `validated`
 
 | Alan | Deger |
@@ -372,9 +387,9 @@ Not:
 
 ### 3.7 RTUK
 
-**Source key:** `rtuk`  
-**Scraper:** `sources/rtuk/rtuk_kararlari_downloader.py`  
-**Orkestrator:** `python run_all.py --sources rtuk`  
+**Source key:** `rtuk`
+**Scraper:** `sources/rtuk/rtuk_kararlari_downloader.py`
+**Orkestrator:** `python run_all.py --sources rtuk`
 **Durum:** `implemented`
 
 | Alan | Deger |
@@ -387,9 +402,9 @@ Not:
 
 ### 3.8 EPDK
 
-**Source key:** `epdk`  
-**Scraper:** `sources/epdk/epdk_kurul_kararlari_downloader.py`  
-**Orkestrator:** `python run_all.py --sources epdk`  
+**Source key:** `epdk`
+**Scraper:** `sources/epdk/epdk_kurul_kararlari_downloader.py`
+**Orkestrator:** `python run_all.py --sources epdk`
 **Durum:** `validated`
 
 | Alan | Deger |
@@ -402,9 +417,9 @@ Not:
 
 ### 3.9 TIHEK ve Kamu Denetciligi
 
-**Source keyleri:** `tihek`, `ombudsman`  
-**Scraperlar:** `sources/tihek/tihek_kurul_kararlari_downloader.py`, `sources/ombudsman/ombudsman_kararlari_downloader.py`  
-**Orkestrator:** `python run_all.py --sources tihek,ombudsman`  
+**Source keyleri:** `tihek`, `ombudsman`
+**Scraperlar:** `sources/tihek/tihek_kurul_kararlari_downloader.py`, `sources/ombudsman/ombudsman_kararlari_downloader.py`
+**Orkestrator:** `python run_all.py --sources tihek,ombudsman`
 **Durum:** `implemented`
 
 | Alan | Deger |
@@ -421,9 +436,9 @@ Not:
 
 ### 4.1 YSK
 
-**Source key:** `ysk`  
-**Scraper:** `sources/ysk/ysk_kararlari_downloader.py`  
-**Orkestrator:** `python run_all.py --sources ysk`  
+**Source key:** `ysk`
+**Scraper:** `sources/ysk/ysk_kararlari_downloader.py`
+**Orkestrator:** `python run_all.py --sources ysk`
 **Durum:** `validated`
 
 | Alan | Deger |
@@ -436,9 +451,9 @@ Not:
 
 ### 4.2 HSK
 
-**Source key:** `hsk`  
-**Scraper:** `sources/hsk/hsk_kararlari_downloader.py`  
-**Orkestrator:** `python run_all.py --sources hsk`  
+**Source key:** `hsk`
+**Scraper:** `sources/hsk/hsk_kararlari_downloader.py`
+**Orkestrator:** `python run_all.py --sources hsk`
 **Durum:** `validated`
 
 | Alan | Deger |
@@ -457,8 +472,10 @@ Tahkim kaynaklari graph'ta ayri tip olarak modellenmelidir. Genel emsal agirligi
 
 ### 5.1 TBB Musteri Hakem Heyeti
 
-**Scraper:** Yok  
-**Durum:** `planned`
+**Source key:** `tbb_hakem_heyeti`
+**Scraper:** `sources/tbb_hakem_heyeti/tbb_hakem_heyeti_downloader.py`
+**Orkestrator:** `python run_all.py --sources tbb_hakem_heyeti`
+**Durum:** `validated`
 
 | Alan | Deger |
 |---|---|
@@ -469,9 +486,9 @@ Tahkim kaynaklari graph'ta ayri tip olarak modellenmelidir. Genel emsal agirligi
 
 ### 5.2 Sigorta Tahkim Komisyonu
 
-**Source key:** `sigorta_tahkim`  
-**Scraper:** `sources/sigorta_tahkim/sigorta_tahkim_kararlari_downloader.py`  
-**Orkestrator:** `python run_all.py --sources sigorta_tahkim`  
+**Source key:** `sigorta_tahkim`
+**Scraper:** `sources/sigorta_tahkim/sigorta_tahkim_kararlari_downloader.py`
+**Orkestrator:** `python run_all.py --sources sigorta_tahkim`
 **Durum:** `validated`
 
 | Alan | Deger |
@@ -483,9 +500,9 @@ Tahkim kaynaklari graph'ta ayri tip olarak modellenmelidir. Genel emsal agirligi
 
 ### 5.3 ISTAC ve TFF Tahkim
 
-**Source keyleri:** `istac`, `tff_tahkim`  
-**Scraperlar:** `sources/istac/istac_hakem_kararlari_downloader.py`, `sources/tff_tahkim/tff_tahkim_kararlari_downloader.py`  
-**Orkestrator:** `python run_all.py --sources istac,tff_tahkim`  
+**Source keyleri:** `istac`, `tff_tahkim`
+**Scraperlar:** `sources/istac/istac_hakem_kararlari_downloader.py`, `sources/tff_tahkim/tff_tahkim_kararlari_downloader.py`
+**Orkestrator:** `python run_all.py --sources istac,tff_tahkim`
 **Durum:** `validated`
 
 | Alan | Deger |
@@ -501,8 +518,10 @@ Tahkim kaynaklari graph'ta ayri tip olarak modellenmelidir. Genel emsal agirligi
 
 ### 6.1 Resmi Gazete Arsivi
 
-**Scraper:** Yok  
-**Durum:** `planned`
+**Source key:** `resmi_gazete`
+**Scraper:** `sources/resmi_gazete/resmi_gazete_arsiv_downloader.py`
+**Orkestrator:** `python run_all.py --sources resmi_gazete`
+**Durum:** `validated`
 
 | Alan | Deger |
 |---|---|
@@ -518,8 +537,10 @@ Ana deger:
 
 ### 6.2 TBMM Acik Veri / Kanun Arama
 
-**Scraper:** Yok  
-**Durum:** `planned`
+**Source key:** `tbmm_acik_veri`
+**Scraper:** `sources/tbmm_acik_veri/tbmm_acik_veri_downloader.py`
+**Orkestrator:** `python run_all.py --sources tbmm_acik_veri`
+**Durum:** `validated`
 
 | Alan | Deger |
 |---|---|
@@ -529,7 +550,7 @@ Ana deger:
 
 ### 6.3 e-Devlet Hukuki Belgeler
 
-**Scraper:** Yok  
+**Scraper:** Yok
 **Durum:** `planned`
 
 | Alan | Deger |
@@ -549,26 +570,27 @@ Bu siralama sadece "hemen yaz" listesi degil, sistem etkisine gore duzenlenmisti
 | 1 | AYM Norm | `validated` | Dusuk | Graph ve temporal etki en yuksek |
 | 2 | KMS | `implemented` | Dusuk-orta | Ana mevzuat corpus'u |
 | 3 | mevzuatgov | `validated` | Dusuk-orta | Konsolide metin kalitesi |
-| 4 | Rekabet | `implemented` | Dusuk | Ilk kapsamli run ile hizla deger uretir |
-| 5 | KVKK | `implemented` | Dusuk | Dusuk asili meyve, yuksek ticari deger; ilk production baseline siradaki adim |
-| 6 | Sayistay | `validated` | Orta | Kamu hukuku ve ihale acisindan degerli; Daire ve Temyiz hatlari dogrulandi |
-| 7 | Uyusmazlik Mahkemesi | `validated` | Dusuk-orta | ASP.NET paging ve PDF hattinda hizli kazanim dogrulandi |
-| 8 | KIK | `implemented` | Orta-yuksek | Ihale hukuku acisindan kritik; ilk baseline run siradaki adim |
-| 9 | Sigorta Tahkim | `validated` | Orta | Hakem karar dergileri acik PDF hatti uzerinden toplaniyor |
-| 10 | BDDK | `implemented` | Orta | Finans regule alan mevzuati mevcut; parser kapsam testleri genisletilmeli |
-| 11 | MASAK | `validated` | Orta | Posts ve pages API katmani dogrulandi |
-| 12 | RTUK | `implemented` | Orta | Ilke karar + arsiv PDF hatti eklendi; ilk baseline run bekleniyor |
-| 13 | SPK | `validated` | Orta | Sermaye piyasasi bulten akisi snapshot ile dogrulandi |
-| 14 | EPDK | `validated` | Orta | Regule enerji sektoru karar akisi testli |
-| 15 | TIHEK / Ombudsman | `implemented` | Dusuk-orta | Ayrimcilik ve idare hukuku verisi; Ombudsman validated, TIHEK implemented |
-| 16 | YSK | `validated` | Orta | Secim hukuku odagi; resmi exportlar uzerinde karar hatti dogrulandi |
-| 17 | HSK | `validated` | Orta | Ilke ve yargi etigi karar akisi testli |
-| 18 | Resmi Gazete | `validated` | Dusuk-orta | Arsiv issue ve ek belge hatti temporal kalite icin kullanilabilir |
-| 19 | TBMM Acik Veri | `planned` | Dusuk | Yasama sureci baglami |
-| 20 | TBB Hakem Heyeti | `validated` | Yuksek | Acik PDF belge hatti toplaniyor; karar sorgu yuzeyi hala ayri problem |
-| 21 | ISTAC / TFF Tahkim | `validated` | Orta | Niche ama degerli; her iki public HTML karar hatti de dogrulandi |
-| 22 | Danistay | `validated` | Yuksek | Public karar arama corpus'u daire/kurul segmentasyonu ile alinabiliyor |
-| 23 | Yargitay | `planned` | Cok yuksek | En zor acquisition katmani |
+| 4 | Rekabet | `implemented` | Dusuk | Kurul karari corpus'u hizli baseline adayi |
+| 5 | Rekabet Yargi | `validated` | Dusuk-orta | Dava ve safahat corpus'u ile yargi ayagi ayri source olarak dogrulandi |
+| 6 | KVKK | `implemented` | Dusuk | Dusuk asili meyve, yuksek ticari deger; ilk production baseline siradaki adim |
+| 7 | Sayistay | `validated` | Orta | Kamu hukuku ve ihale acisindan degerli; Daire ve Temyiz hatlari dogrulandi |
+| 8 | Uyusmazlik Mahkemesi | `validated` | Dusuk-orta | ASP.NET paging ve PDF hattinda hizli kazanim dogrulandi |
+| 9 | KIK | `implemented` | Orta-yuksek | Ihale hukuku acisindan kritik; ilk baseline run siradaki adim |
+| 10 | Sigorta Tahkim | `validated` | Orta | Hakem karar dergileri acik PDF hatti uzerinden toplaniyor |
+| 11 | BDDK | `implemented` | Orta | Finans regule alan mevzuati mevcut; parser kapsam testleri genisletilmeli |
+| 12 | MASAK | `validated` | Orta | Posts ve pages API katmani dogrulandi |
+| 13 | RTUK | `implemented` | Orta | Ilke karar + arsiv PDF hatti eklendi; ilk baseline run bekleniyor |
+| 14 | SPK | `validated` | Orta | Sermaye piyasasi bulten akisi snapshot ile dogrulandi |
+| 15 | EPDK | `validated` | Orta | Regule enerji sektoru karar akisi testli |
+| 16 | TIHEK / Ombudsman | `implemented` | Dusuk-orta | Ayrimcilik ve idare hukuku verisi; Ombudsman validated, TIHEK implemented |
+| 17 | YSK | `validated` | Orta | Secim hukuku odagi; resmi exportlar uzerinde karar hatti dogrulandi |
+| 18 | HSK | `validated` | Orta | Ilke ve yargi etigi karar akisi testli |
+| 19 | Resmi Gazete | `validated` | Dusuk-orta | Arsiv issue ve ek belge hatti temporal kalite icin kullanilabilir |
+| 20 | TBMM Acik Veri | `validated` | Dusuk | Tutanak, teklif, komisyon, karar ve gundem public yuzeyleri baglandi |
+| 21 | TBB Hakem Heyeti | `validated` | Yuksek | Acik PDF belge hatti toplaniyor; karar sorgu yuzeyi hala ayri problem |
+| 22 | ISTAC / TFF Tahkim | `validated` | Orta | Niche ama degerli; her iki public HTML karar hatti de dogrulandi |
+| 23 | Danistay | `validated` | Yuksek | Public karar arama corpus'u daire/kurul segmentasyonu ile alinabiliyor |
+| 24 | Yargitay | `planned` | Cok yuksek | En zor acquisition katmani |
 | - | UYAP Emsal | `blocked` | Cok yuksek | Kurumsal protokol sonrasi |
 
 ---
@@ -580,7 +602,7 @@ Asagidaki kurumlarin mevzuati buyuk olcude KMS hattindan gelir. Karar arsivleri 
 | Kurum | DETSIS / Kurum Evreni | Mevzuat Hatti | Karar Hatti |
 |---|---|---|---|
 | Yargitay | Var | KMS | Ayrı scraper gerekli |
-| Danistay | Var | KMS | Ayrı scraper gerekli |
+| Danistay | Var | KMS | `danistay` mevcut |
 | Sayistay | Var | KMS | `sayistay` mevcut |
 | Uyusmazlik Mahkemesi | Var | KMS | `uyusmazlik` mevcut |
 | KVKK | Var | KMS | `kvkk` mevcut |
@@ -594,9 +616,9 @@ Asagidaki kurumlarin mevzuati buyuk olcude KMS hattindan gelir. Karar arsivleri 
 | HSK | Var | KMS | `hsk` mevcut |
 | Sigorta Tahkim Komisyonu | Esleme dogrulanmali | Ayrica ele alinmali | `sigorta_tahkim` mevcut |
 | Turkiye Bankalar Birligi | Var | KMS | `tbb_hakem_heyeti` mevcut |
-| TBMM | Var | KMS | Ayrı scraper gerekli |
-| Rekabet Kurumu | Var | KMS | `rekabet` mevcut |
-| AYM | Var | KMS | `aym_norm` ve `aym_siyasi_parti` mevcut |
+| TBMM | Var | KMS | `tbmm_acik_veri` mevcut |
+| Rekabet Kurumu | Var | KMS | `rekabet` ve `rekabet_yargi` mevcut |
+| AYM | Var | KMS | `aym_norm`, `aym_siyasi_parti` ve `aym_bireysel_emsal` mevcut |
 | MASAK | Esleme dogrulanmali | Ayrica ele alinmali | `masak` mevcut |
 
 ---

@@ -49,7 +49,7 @@ BASE_URL = "https://masak.hmb.gov.tr"
 API_URL = BASE_URL + "/portal/v2/posts"
 PAGES_API_URL = BASE_URL + "/portal/v2/pages"
 
-OUT_DIR = Path("data/raw/masak_duyurulari")
+OUT_DIR = Path("data/raw/kararlar/masak_duyuru")
 CHECKPOINT_FILE = Path("data/registry/.checkpoint_masak.json")
 HASH_REGISTRY_FILE = Path("data/registry/.hash_registry_masak.json")
 COVERAGE_REPORT_FILE = Path("data/registry/masak_coverage_report.json")

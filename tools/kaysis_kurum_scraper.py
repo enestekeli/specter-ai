@@ -632,7 +632,7 @@ def main():
             sum(len(v) for v in k["mevzuat"].values()) for k in results
         )
         print(f"\n{'='*60}")
-        print(f"✅ TAMAMLANDI")
+        print("✅ TAMAMLANDI")
         print(f"   Kurum: {len(results)}")
         print(f"   Toplam Mevzuat: {total_mevzuat}")
         print(f"   Çıktı: {MEVZUAT_FILE}")

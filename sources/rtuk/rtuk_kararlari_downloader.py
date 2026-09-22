@@ -60,7 +60,7 @@ SEED_PAGES: list[dict[str, str]] = [
     },
 ]
 
-OUT_DIR = Path("data/raw/rtuk_kararlari")
+OUT_DIR = Path("data/raw/kararlar/rtuk")
 CHECKPOINT_FILE = Path("data/registry/.checkpoint_rtuk.json")
 HASH_REGISTRY_FILE = Path("data/registry/.hash_registry_rtuk.json")
 COVERAGE_REPORT_FILE = Path("data/registry/rtuk_coverage_report.json")

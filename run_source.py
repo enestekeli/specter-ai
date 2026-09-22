@@ -32,6 +32,8 @@ def build_command(
         command.extend(["--limit", str(limit)])
 
     passthrough_args = list(passthrough or [])
+    if passthrough_args and passthrough_args[0] == "--":
+        passthrough_args = passthrough_args[1:]
     if config.default_passthrough and (not passthrough_args or passthrough_args[0].startswith("--")):
         passthrough_args = list(config.default_passthrough) + passthrough_args
 

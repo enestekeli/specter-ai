@@ -64,7 +64,7 @@ SEED_SOURCES: list[dict[str, str]] = [
     },
 ]
 
-OUT_DIR = Path("data/raw/sigorta_tahkim_kararlari")
+OUT_DIR = Path("data/raw/kararlar/sigorta_tahkim")
 CHECKPOINT_FILE = Path("data/registry/.checkpoint_sigorta_tahkim.json")
 HASH_REGISTRY_FILE = Path("data/registry/.hash_registry_sigorta_tahkim.json")
 COVERAGE_REPORT_FILE = Path("data/registry/sigorta_tahkim_coverage_report.json")

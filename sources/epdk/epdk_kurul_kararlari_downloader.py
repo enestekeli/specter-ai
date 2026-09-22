@@ -106,7 +106,7 @@ PIYASALAR: list[dict[str, str]] = [
 CONTENT_TYPE_PRIORITY = {8: 0, 11: 1, 9: 2, 12: 3, 7: 4}
 CONTENT_TYPE_LABEL = {8: "PDF", 9: "Excel", 11: "Word", 12: "PPTX", 7: "ZIP"}
 
-OUT_DIR = Path("data/raw/epdk_kurul_kararlari")
+OUT_DIR = Path("data/raw/kararlar/epdk_kurul")
 CHECKPOINT_FILE = Path("data/registry/.checkpoint_epdk.json")
 HASH_REGISTRY_FILE = Path("data/registry/.hash_registry_epdk.json")
 COVERAGE_REPORT_FILE = Path("data/registry/epdk_coverage_report.json")

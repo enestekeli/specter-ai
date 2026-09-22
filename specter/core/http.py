@@ -6,7 +6,6 @@ import threading
 import time
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
-from pathlib import Path
 from typing import Callable
 from urllib.parse import urlparse
 

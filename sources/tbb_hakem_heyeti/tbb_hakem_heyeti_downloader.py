@@ -77,7 +77,7 @@ SEED_SOURCES: list[dict[str, Any]] = [
     },
 ]
 
-OUT_DIR = Path("data/raw/tbb_hakem_heyeti")
+OUT_DIR = Path("data/raw/kararlar/tbb_hakem_heyeti")
 CHECKPOINT_FILE = Path("data/registry/.checkpoint_tbb_hakem_heyeti.json")
 HASH_REGISTRY_FILE = Path("data/registry/.hash_registry_tbb_hakem_heyeti.json")
 COVERAGE_REPORT_FILE = Path("data/registry/tbb_hakem_heyeti_coverage_report.json")

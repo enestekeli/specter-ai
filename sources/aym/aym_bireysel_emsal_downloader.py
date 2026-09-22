@@ -52,7 +52,7 @@ INDEX_URL = (
 )
 DECISION_BASE_URL = "https://kararlarbilgibankasi.anayasa.gov.tr"
 
-OUT_DIR = Path("data/raw/aym_bireysel_emsal_kararlari")
+OUT_DIR = Path("data/raw/kararlar/aym_bireysel_emsal")
 CHECKPOINT_FILE = Path("data/registry/.checkpoint_aym_bireysel_emsal.json")
 HASH_REGISTRY_FILE = Path("data/registry/.hash_registry_aym_bireysel_emsal.json")
 COVERAGE_REPORT_FILE = Path("data/registry/aym_bireysel_emsal_coverage_report.json")

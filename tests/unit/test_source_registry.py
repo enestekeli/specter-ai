@@ -39,4 +39,4 @@ def test_source_keys_are_sorted():
 def test_source_registry_exposes_readiness_groups():
     assert "implemented" in readiness_levels()
     assert "validated" in readiness_levels()
-    assert source_keys_by_readiness("implemented") == ["bddk", "kik", "kms", "kvkk", "rekabet", "rtuk", "tihek"]
+    assert source_keys_by_readiness("implemented") == ["bddk", "danistay", "kik", "kms", "kvkk", "rekabet", "rtuk", "tihek", "yargitay"]

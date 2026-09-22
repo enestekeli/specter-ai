@@ -63,7 +63,7 @@ BASE_URL = "https://www.tihek.gov.tr"
 API_URL = BASE_URL + "/dinamik/ajax_kararlar.php?lang=0"
 PDF_BASE_URL = BASE_URL + "/public/images/kararlar/"
 
-OUT_DIR = Path("data/raw/tihek_kurul_kararlari")
+OUT_DIR = Path("data/raw/kararlar/tihek_kurul")
 CHECKPOINT_FILE = Path("data/registry/.checkpoint_tihek.json")
 HASH_REGISTRY_FILE = Path("data/registry/.hash_registry_tihek.json")
 COVERAGE_REPORT_FILE = Path("data/registry/tihek_coverage_report.json")

@@ -13,19 +13,16 @@ Cikti:
 """
 
 import argparse
-import hashlib
 import json
 import logging
 import math
 import os
-import random
 import re
 import sys
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime
-from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
 import requests
@@ -36,6 +33,8 @@ if str(ROOT_DIR) not in sys.path:
 
 from specter.core import (
     Checkpoint as CoreCheckpoint,
+    CoverageEntry,
+    CoverageReport,
     HashRegistry as CoreHashRegistry,
     TerminalReporter,
     atomic_write_json,
@@ -53,7 +52,6 @@ from sources.aym.aym_common import (
     extract_pdf_url_from_detail as common_extract_pdf_url_from_detail,
     get_aym_thread_session,
     request_with_retry as common_request_with_retry,
-    tr_date_to_iso as common_tr_date_to_iso,
 )
 
 
@@ -65,10 +63,11 @@ PDF_URL_PATTERNS = [
     BASE_URL + "/Dosyalar/Kararlar/KararPDF/K.{year}-{no}.pdf",
 ]
 
-OUT_DIR = Path("data/raw/aym_siyasi_parti_kararlari")
+OUT_DIR = Path("data/raw/kararlar/aym_siyasi_parti")
 METADATA_DIR = OUT_DIR / "metadata"
 CHECKPOINT_FILE = Path("data/registry/.checkpoint_aym_siyasi_parti.json")
 HASH_REGISTRY_FILE = Path("data/registry/.hash_registry_aym_siyasi_parti.json")
+COVERAGE_REPORT_FILE = Path("data/registry/.coverage_report_aym_siyasi_parti.json")
 LOG_FILE = Path("logs/scrapers/aym_siyasi_parti_kararlari.log")
 MISSING_REPORT_FILE = Path("logs/scrapers/missing_kararlar_siyasi_parti.json")
 
@@ -586,31 +585,6 @@ class Checkpoint(CoreCheckpoint):
         self.mark(karar_id, had_artifact=had_pdf)
 
 
-def make_session() -> requests.Session:
-    return build_aym_session(base_url=BASE_URL)
-
-
-def get_thread_session() -> requests.Session:
-    return get_aym_thread_session("aym_siyasi_parti_downloader", make_session)
-
-
-def build_pdf_urls(year: str, no: str) -> list[str]:
-    return common_build_pdf_urls(year, no, PDF_URL_PATTERNS)
-
-
-def extract_pdf_url_from_detail(html: str) -> str:
-    soup = BeautifulSoup(html, "html.parser")
-    for a in soup.find_all("a", href=True):
-        href = a["href"].strip()
-        if "KararPDF" not in href:
-            continue
-        if href.startswith("/"):
-            return BASE_URL + href
-        if href.startswith("http"):
-            return href
-    return common_extract_pdf_url_from_detail(html, base_url=BASE_URL)
-
-
 def request_with_retry(
     session: requests.Session,
     method: str,
@@ -631,10 +605,6 @@ def request_with_retry(
     )
 
 
-def tr_date_to_iso(date_str: str) -> str:
-    return common_tr_date_to_iso(date_str)
-
-
 def main():
     run_started_at = datetime.now()
     parser = argparse.ArgumentParser(description="AYM Siyasi Parti Kararlari Indirici")
@@ -648,6 +618,7 @@ def main():
 
     checkpoint = Checkpoint(CHECKPOINT_FILE)
     hash_registry = HashRegistry(HASH_REGISTRY_FILE)
+    coverage_report = CoverageReport(COVERAGE_REPORT_FILE)
     if args.reset:
         checkpoint.reset()
         log.info("Checkpoint sıfırlandı.")
@@ -761,44 +732,21 @@ def main():
     run_finished_at = datetime.now()
     completed_total = len(checkpoint.karar_set)
     failed_total = max(error - duplicate, 0)
-    coverage_status = "tam" if completed_total == total_records else "eksik"
-    write_json_artifact(
-        OUT_DIR,
-        "coverage_report.json",
-        payload={
-            "generated_at": run_finished_at.isoformat(),
-            "summary": {
-                "unit_count": 1,
-                "tam": 1 if coverage_status == "tam" else 0,
-                "eksik": 1 if coverage_status == "eksik" else 0,
-                "fazla": 0,
-                "bos_parse": 0,
-                "hata": 0,
-                "expected_total": total_records,
-                "parsed_total": len(discovered_ids),
-                "ok_total": ok,
-                "skip_total": skip,
-                "duplicate_total": duplicate,
-                "fail_total": failed_total,
-                "unknown_type_total": 0,
-            },
-            "items": [
-                {
-                    "source_key": "aym_siyasi_parti",
-                    "source_label": "AYM Siyasi Parti",
-                    "expected_count": total_records,
-                    "parsed_count": completed_total,
-                    "ok": ok,
-                    "skip": skip,
-                    "duplicate": duplicate,
-                    "fail": failed_total,
-                    "unknown_type": 0,
-                    "coverage_status": coverage_status,
-                    "has_failures": failed_total > 0,
-                }
-            ],
-        },
+    coverage_report.add(
+        CoverageEntry(
+            source_key="aym_siyasi_parti",
+            source_label="AYM Siyasi Parti",
+            expected_count=total_records,
+            parsed_count=completed_total,
+            ok=ok,
+            skip=skip,
+            duplicate=duplicate,
+            fail=failed_total,
+            has_failures=failed_total > 0,
+        )
     )
+    coverage_payload = coverage_report.save()
+    write_json_artifact(OUT_DIR, "coverage_report.json", payload=coverage_payload)
     ensure_jsonl_artifact(OUT_DIR, "errors.jsonl")
     write_json_artifact(
         OUT_DIR,
@@ -831,7 +779,7 @@ def main():
                 "failed": failed_total,
                 "bytes_written": sum(f.stat().st_size for f in OUT_DIR.rglob("*.pdf")),
             },
-            "coverage": {"status_counts": {"tam": 1 if coverage_status == "tam" else 0, "eksik": 1 if coverage_status == "eksik" else 0, "fazla": 0, "bos_parse": 0, "hata": 0}},
+            "coverage": {"status_counts": {status: sum(1 for e in coverage_report.entries() if e.coverage_status == status) for status in ("tam", "eksik", "fazla", "bos_parse", "hata")}},
             "artifacts": {
                 "coverage_report": "coverage_report.json",
                 "errors": "errors.jsonl",

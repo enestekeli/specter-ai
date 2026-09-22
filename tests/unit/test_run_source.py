@@ -54,6 +54,13 @@ def test_build_command_for_rekabet_supports_dry_run_and_limit():
     assert command[2:] == ["--dry-run", "--limit", "2", "--workers", "1"]
 
 
+def test_build_command_for_rekabet_yargi_supports_dry_run_and_limit():
+    command = run_source.build_command("rekabet_yargi", dry_run=True, limit=2, passthrough=["--workers", "1"])
+
+    assert command[1].endswith(str(Path("sources") / "rekabet" / "rekabet_yargi_kararlari_downloader.py"))
+    assert command[2:] == ["--dry-run", "--limit", "2", "--workers", "1"]
+
+
 def test_build_command_for_kvkk_supports_dry_run_and_limit():
     command = run_source.build_command("kvkk", dry_run=True, limit=2, passthrough=["--workers", "1"])
 
@@ -155,8 +162,15 @@ def test_build_command_for_tff_tahkim_supports_dry_run_and_limit():
 def test_build_command_for_danistay_supports_dry_run_and_limit():
     command = run_source.build_command("danistay", dry_run=True, limit=2, passthrough=["--workers", "1"])
 
-    assert command[1].endswith(str(Path("sources") / "danistay" / "danistay_kararlari_downloader.py"))
+    assert command[1].endswith(str(Path("sources") / "danistay" / "danistay_downloader.py"))
     assert command[2:] == ["--dry-run", "--limit", "2", "--workers", "1"]
+
+
+def test_build_command_for_mevzuatgov_supports_dry_run_and_limit():
+    command = run_source.build_command("mevzuatgov", dry_run=True, limit=2)
+
+    assert command[1].endswith(str(Path("sources") / "mevzuatgov" / "mevzuatgov.py"))
+    assert command[2:] == ["--dry-run", "--limit", "2"]
 
 
 def test_build_command_rejects_unsupported_dry_run():
@@ -166,7 +180,7 @@ def test_build_command_rejects_unsupported_dry_run():
 
 def test_build_command_rejects_unsupported_limit():
     with pytest.raises(ValueError, match="does not support --limit"):
-        run_source.build_command("mevzuatgov", limit=1)
+        run_source.build_command("detsis", limit=1)
 
 
 def test_root_dir_resolves_to_repo_root():

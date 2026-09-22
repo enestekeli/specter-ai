@@ -18,7 +18,7 @@ import run_all
 def test_source_run_summary_path_uses_expected_output_root():
     path = run_all.source_run_summary_path("aym_norm")
 
-    assert path == ROOT / "data" / "raw" / "aym_norm_kararlar" / "run_summary.json"
+    assert path == ROOT / "data" / "raw" / "kararlar" / "aym_norm" / "run_summary.json"
 
 
 def test_build_global_summary_aggregates_status_counts():
@@ -151,7 +151,7 @@ def test_build_global_summary_includes_status_origin():
 def test_source_output_dir_comes_from_shared_registry():
     path = run_all.source_output_dir("rekabet")
 
-    assert path == ROOT / "data" / "raw" / "rekabet_kurumu_kararlari"
+    assert path == ROOT / "data" / "raw" / "kararlar" / "rekabet_kurumu"
 
 
 def test_resolve_requested_sources_defaults_to_all_sources():
@@ -159,11 +159,32 @@ def test_resolve_requested_sources_defaults_to_all_sources():
 
 
 def test_resolve_requested_sources_can_expand_readiness_groups():
-    assert run_all.resolve_requested_sources(None, ["implemented"]) == ["bddk", "kik", "kms", "kvkk", "rekabet", "rtuk", "tihek"]
+    assert run_all.resolve_requested_sources(None, ["implemented"]) == [
+        "bddk",
+        "danistay",
+        "kik",
+        "kms",
+        "kvkk",
+        "rekabet",
+        "rtuk",
+        "tihek",
+        "yargitay",
+    ]
 
 
 def test_resolve_requested_sources_unions_explicit_and_grouped_sources():
-    assert run_all.resolve_requested_sources(["spk"], ["implemented"]) == ["bddk", "kik", "kms", "kvkk", "rekabet", "rtuk", "spk", "tihek"]
+    assert run_all.resolve_requested_sources(["spk"], ["implemented"]) == [
+        "bddk",
+        "danistay",
+        "kik",
+        "kms",
+        "kvkk",
+        "rekabet",
+        "rtuk",
+        "spk",
+        "tihek",
+        "yargitay",
+    ]
 
 
 def test_safe_terminal_write_falls_back_on_encoding_error(monkeypatch: pytest.MonkeyPatch):

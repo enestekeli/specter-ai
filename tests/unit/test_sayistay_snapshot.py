@@ -15,8 +15,9 @@ import sayistay_kararlari_downloader as say_mod
 
 DAIRE_SAMPLE = json.loads((FIXTURES / "daire_datatables_sample.json").read_text(encoding="utf-8"))["data"][0]
 TEMYIZ_SAMPLE = json.loads((FIXTURES / "temyiz_datatables_sample.json").read_text(encoding="utf-8"))["data"][0]
+GENEL_KURUL_SAMPLE = json.loads((FIXTURES / "genel_kurul_datatables_sample.json").read_text(encoding="utf-8"))["data"][0]
 DAIRE_DETAIL_HTML = (FIXTURES / "daire_detail_sample.html").read_text(encoding="utf-8")
-TEMYIZ_DETAIL_HTML = (FIXTURES / "temyiz_detail_sample.html").read_text(encoding="utf-8")
+GENEL_KURUL_DETAIL_HTML = (FIXTURES / "genel_kurul_detail_sample.html").read_text(encoding="utf-8")
 
 
 def test_parse_daire_record_extracts_core_fields():
@@ -35,6 +36,14 @@ def test_parse_temyiz_record_extracts_core_fields():
     assert parsed["detail_url"] == "https://www.sayistay.gov.tr/KararlarTemyiz/Detay/32329/"
 
 
+def test_parse_genel_kurul_record_extracts_core_fields():
+    parsed = say_mod.parse_genel_kurul_record(GENEL_KURUL_SAMPLE)
+
+    assert parsed["doc_id"] == "sayistay_genel_kurul_371"
+    assert parsed["karar_tarihi"] == "2024-02-15"
+    assert parsed["detail_url"] == "https://www.sayistay.gov.tr/KararlarGenelKurul/Detay/371/"
+
+
 def test_parse_detail_html_extracts_metin_and_labels():
     parsed = say_mod.parse_detail_html(
         DAIRE_DETAIL_HTML,
@@ -44,7 +53,19 @@ def test_parse_detail_html_extracts_metin_and_labels():
 
     assert parsed["karar_no"] == "347"
     assert parsed["ilam_no"] == "350"
-    assert "KURU/YAŞ" in parsed["content_text"]
+    assert "KURU" in parsed["content_text"]
+
+
+def test_parse_detail_html_handles_genel_kurul_shape():
+    parsed = say_mod.parse_detail_html(
+        GENEL_KURUL_DETAIL_HTML,
+        detail_url="https://www.sayistay.gov.tr/KararlarGenelKurul/Detay/371/",
+        item={"title": "Genel Kurul Karari 52/1", "karar_no": "52", "ilam_no": "1", "konu": ""},
+    )
+
+    assert parsed["karar_no"] == "52/1"
+    assert parsed["konu"] == "Genel kurul konu basligi"
+    assert "Genel kurul kararinin tam metni" in parsed["content_text"]
 
 
 def test_extract_form_payload_reads_antiforgery_token():

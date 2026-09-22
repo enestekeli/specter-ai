@@ -11,7 +11,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime
 from pathlib import Path
 from typing import Any
-from urllib.parse import urljoin, urlparse
+from urllib.parse import urljoin
 
 import requests
 from bs4 import BeautifulSoup
@@ -46,7 +46,7 @@ from specter.core.http import request_with_retry
 BASE_URL = "https://tahkim.istac.org.tr"
 LIST_URL = BASE_URL + "/core/hakem-kararlari/tr/"
 
-OUT_DIR = Path("data/raw/istac_hakem_kararlari")
+OUT_DIR = Path("data/raw/kararlar/istac")
 CHECKPOINT_FILE = Path("data/registry/.checkpoint_istac.json")
 HASH_REGISTRY_FILE = Path("data/registry/.hash_registry_istac.json")
 COVERAGE_REPORT_FILE = Path("data/registry/istac_coverage_report.json")

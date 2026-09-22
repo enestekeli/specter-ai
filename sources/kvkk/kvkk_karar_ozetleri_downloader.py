@@ -47,7 +47,7 @@ from specter.core.http import request_with_retry
 BASE_URL = "https://www.kvkk.gov.tr"
 LIST_URL = BASE_URL + "/Icerik/5406/kurul-karar-ozetleri"
 
-OUT_DIR = Path("data/raw/kvkk_kurul_karar_ozetleri")
+OUT_DIR = Path("data/raw/kararlar/kvkk_kurul")
 CHECKPOINT_FILE = Path("data/registry/.checkpoint_kvkk.json")
 HASH_REGISTRY_FILE = Path("data/registry/.hash_registry_kvkk.json")
 COVERAGE_REPORT_FILE = Path("data/registry/kvkk_coverage_report.json")

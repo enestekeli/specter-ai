@@ -65,7 +65,7 @@ BASE_URL = "https://kararlar.ombudsman.gov.tr"
 API_URL = BASE_URL + "/Arama/IndexPaging"
 DOWNLOAD_URL = BASE_URL + "/Arama/Download"
 
-OUT_DIR = Path("data/raw/ombudsman_kararlari")
+OUT_DIR = Path("data/raw/kararlar/ombudsman")
 CHECKPOINT_FILE = Path("data/registry/.checkpoint_ombudsman.json")
 HASH_REGISTRY_FILE = Path("data/registry/.hash_registry_ombudsman.json")
 COVERAGE_REPORT_FILE = Path("data/registry/ombudsman_coverage_report.json")

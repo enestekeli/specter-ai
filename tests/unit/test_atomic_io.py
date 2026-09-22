@@ -53,14 +53,16 @@ class TestAtomicWriteBytes:
         assert path.with_suffix(path.suffix + ".part").exists() is False
 
     def test_atomic_write_bytes_keeps_original_on_crash(self, tmp_path, monkeypatch):
+        import os
         path = tmp_path / "doc.pdf"
         original = b"old-bytes"
         path.write_bytes(original)
 
-        def crash_replace(self, target):
+        def crash_replace(src, dst):
             raise RuntimeError("simulated replace crash")
 
-        monkeypatch.setattr(Path, "replace", crash_replace)
+        monkeypatch.setattr(os, "replace", crash_replace)
+        monkeypatch.setattr("shutil.move", crash_replace)
 
         with pytest.raises(RuntimeError, match="simulated replace crash"):
             atomic_write_bytes(path, b"new-bytes")

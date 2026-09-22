@@ -46,7 +46,7 @@ from specter.core import (
 BASE_URL = "https://ekap.kik.gov.tr"
 LIST_URL = BASE_URL + "/EKAP/Vatandas/KurulKararSorgu.aspx"
 
-OUT_DIR = Path("data/raw/kik_kurul_kararlari")
+OUT_DIR = Path("data/raw/kararlar/kik_kurul")
 CHECKPOINT_FILE = Path("data/registry/.checkpoint_kik.json")
 HASH_REGISTRY_FILE = Path("data/registry/.hash_registry_kik.json")
 COVERAGE_REPORT_FILE = Path("data/registry/kik_coverage_report.json")

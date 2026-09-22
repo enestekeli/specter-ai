@@ -26,6 +26,9 @@ logs/**
 *.part
 *.tmp
 *.log
+tmp_*.html
+proxies.txt
+proxy.txt
 
 # ── IDE ───────────────────────────────────────────────────────────────────────
 .idea/
@@ -47,4 +50,4 @@ secrets.json
 playwright-report/
 
 # ── Claude Code ───────────────────────────────────────────────────────────────
-.claude/settings.local.json
+.claude/

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Sayistay daire ve temyiz kurulu karar indirici."""
+"""Sayistay daire, temyiz ve genel kurul karar indirici."""
 from __future__ import annotations
 
 import argparse
@@ -13,7 +13,6 @@ from datetime import datetime
 from html import escape
 from pathlib import Path
 from typing import Any
-from urllib.parse import urljoin
 
 import requests
 from bs4 import BeautifulSoup
@@ -82,9 +81,27 @@ SEED_SOURCES: list[dict[str, Any]] = [
             ("TEMYIZKARAR", False),
         ],
     },
+    {
+        "key": "genel_kurul",
+        "label": "Sayistay Genel Kurul Kararlari",
+        "landing_url": BASE_URL + "/KararlarGenelKurul",
+        "datatable_url": BASE_URL + "/KararlarGenelKurul/DataTablesList",
+        "detail_url_template": BASE_URL + "/KararlarGenelKurul/Detay/{id}/",
+        "form_prefix": "KararlarGenelKurulAra",
+        "search_field": "KARARTAMAMI",
+        "order_column": "2",
+        "order_dir": "desc",
+        "columns": [
+            ("KARARNO", False),
+            ("KARARNO", True),
+            ("KARARTARIH", True),
+            ("KARAROZETI", False),
+            ("Id", False),
+        ],
+    },
 ]
 
-OUT_DIR = Path("data/raw/sayistay_kararlari")
+OUT_DIR = Path("data/raw/kararlar/sayistay")
 CHECKPOINT_FILE = Path("data/registry/.checkpoint_sayistay.json")
 HASH_REGISTRY_FILE = Path("data/registry/.hash_registry_sayistay.json")
 COVERAGE_REPORT_FILE = Path("data/registry/sayistay_coverage_report.json")
@@ -283,6 +300,34 @@ def parse_temyiz_record(raw: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def parse_genel_kurul_record(raw: dict[str, Any]) -> dict[str, Any]:
+    record_id = int(raw.get("Id") or 0)
+    karar_no = normalize_space(str(raw.get("KARARNO") or ""))
+    karar_ek = normalize_space(str(raw.get("KARAREK") or ""))
+    karar_tarihi = to_iso_date(str(raw.get("KARARTARIH") or ""))
+    metin = normalize_space(str(raw.get("KARAROZETI") or raw.get("KARARTAMAMI") or ""))
+    doc_id = f"sayistay_genel_kurul_{record_id}"
+    title_suffix = f"{karar_no}/{karar_ek}".strip("/") if karar_ek else karar_no
+    return {
+        "item_id": doc_id,
+        "doc_id": doc_id,
+        "category": "genel_kurul",
+        "category_label": "Sayistay Genel Kurul Kararlari",
+        "record_type": "detail_html",
+        "title": f"Genel Kurul Karari {title_suffix or record_id}",
+        "detail_id": record_id,
+        "karar_no": karar_no,
+        "ilam_no": karar_ek,
+        "karar_tarihi": karar_tarihi,
+        "year": karar_tarihi[:4],
+        "daire": "",
+        "konu": "",
+        "summary_text": metin,
+        "detail_url": SEED_SOURCES[2]["detail_url_template"].format(id=record_id),
+        "source_url": SEED_SOURCES[2]["landing_url"],
+    }
+
+
 def parse_detail_html(html: str, *, detail_url: str, item: dict[str, Any]) -> dict[str, Any]:
     match = re.search(r'<div class="col-3"><b>Karar No</b></div>\s*<div class="col-9">(.*?)</div>', html, re.S)
     karar_no = normalize_space(BeautifulSoup(match.group(1), "html.parser").get_text(" ", strip=True)) if match else item.get("karar_no", "")
@@ -344,7 +389,12 @@ def collect_all_items(*, category_filter: str = "", limit: int = 0) -> tuple[lis
                     break
 
             for raw in page_data.get("data") or []:
-                item = parse_daire_record(raw) if source["key"] == "daire" else parse_temyiz_record(raw)
+                if source["key"] == "daire":
+                    item = parse_daire_record(raw)
+                elif source["key"] == "temyiz":
+                    item = parse_temyiz_record(raw)
+                else:
+                    item = parse_genel_kurul_record(raw)
                 try:
                     resolved = resolve_item(item)
                 except Exception as exc:

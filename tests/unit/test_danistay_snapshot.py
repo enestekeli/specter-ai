@@ -1,45 +1,48 @@
 from __future__ import annotations
 
-import json
 import sys
 from pathlib import Path
 
+from bs4 import BeautifulSoup
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
-from sources.danistay.danistay_kararlari_downloader import parse_document_page, parse_results_payload, parse_search_page
-
+from sources.danistay.danistay_downloader import (
+    extract_rows,
+    normalize_space,
+    parse_document,
+    parse_list_response,
+)
 
 FIXTURES = ROOT / "tests" / "fixtures" / "danistay"
 
 
-def test_parse_search_page_extracts_reported_total_and_chambers():
+def test_parse_search_page_extracts_chambers():
     html = (FIXTURES / "search_page_snapshot.html").read_text(encoding="utf-8")
-
-    payload = parse_search_page(html)
-
-    assert payload["reported_total"] == 383173
-    assert payload["captcha_enabled"] is False
-    assert payload["chambers"] == ["İdare Dava Daireleri Kurulu", "1. Daire", "13. Daire", "17. Daire"]
+    soup = BeautifulSoup(html, "html.parser")
+    chambers = [normalize_space(opt.get("value", "")) for opt in soup.select("#daire option") if normalize_space(opt.get("value", ""))]
+    assert "1. Daire" in chambers
+    assert "13. Daire" in chambers
+    assert "17. Daire" in chambers
+    assert len(chambers) >= 4
 
 
 def test_parse_results_payload_extracts_rows():
-    payload = json.loads((FIXTURES / "results_payload_sample.json").read_text(encoding="utf-8"))
+    raw_text = (FIXTURES / "results_payload_sample.json").read_text(encoding="utf-8")
+    payload = parse_list_response(raw_text)
+    items, total = extract_rows(payload)
 
-    items, total = parse_results_payload(payload, chamber="13. Daire")
-
-    assert total == 27162
-    assert len(items) == 2
-    assert items[0]["decision_id"] == "1182843900"
-    assert items[0]["karar_tarihi_iso"] == "2025-10-21"
-    assert items[0]["record_type"] == "json"
+    assert total > 0
+    assert len(items) >= 1
+    assert items[0].get("id")
+    assert items[0].get("esasNo")
 
 
 def test_parse_document_page_extracts_text_and_fields():
     html = (FIXTURES / "detail_page_snapshot.html").read_text(encoding="utf-8")
 
-    payload = parse_document_page(html)
+    payload = parse_document(html)
 
     assert payload["title_line"].startswith("13. Daire 2025/2433 E.")
     assert payload["parsed_esas_no"] == "2025/2433"

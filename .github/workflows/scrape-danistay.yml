@@ -1,0 +1,69 @@
+name: Danistay Scrape (Matrix)
+
+on:
+  workflow_dispatch:
+    inputs:
+      limit:
+        description: "Belge limiti (0 = limitsiz)"
+        default: "500"
+      dry_run:
+        description: "Dry-run modu"
+        type: boolean
+        default: false
+  schedule:
+    - cron: "0 1 * * *"  # Her gece 04:00 TRT
+
+concurrency:
+  group: danistay-scrape-${{ github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  scrape:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+
+    env:
+      DANISTAY_LIST_MIN_INTERVAL: "3.0"
+      DANISTAY_LIST_DELAY: "3.0"
+      DANISTAY_LIST_JITTER_MAX: "2.0"
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install deps
+        run: |
+          pip install "scrapling[fetchers]>=0.4"
+          pip install -e ".[etl]"
+          scrapling install
+
+      - name: Scrape shard ${{ matrix.shard }}/20
+        run: |
+          python sources/danistay/danistay_downloader.py \
+            --shard ${{ matrix.shard }} \
+            --total-shards 20 \
+            --workers 1 \
+            ${{ inputs.limit && format('--limit {0}', inputs.limit) || '' }} \
+            ${{ inputs.dry_run && '--dry-run' || '' }}
+
+      - name: Upload artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: danistay-shard-${{ matrix.shard }}
+          path: |
+            data/raw/kararlar/danistay/coverage_report_s${{ matrix.shard }}.json
+            data/raw/kararlar/danistay/manifest_s${{ matrix.shard }}.json
+            data/raw/kararlar/danistay/run_summary_s${{ matrix.shard }}.json
+            data/raw/kararlar/danistay/errors*.jsonl
+          if-no-files-found: ignore
+          retention-days: 30

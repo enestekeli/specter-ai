@@ -75,7 +75,7 @@ SEED_PAGES: list[dict[str, str]] = [
     },
 ]
 
-OUT_DIR = Path("data/raw/hsk_kararlari")
+OUT_DIR = Path("data/raw/kararlar/hsk")
 CHECKPOINT_FILE = Path("data/registry/.checkpoint_hsk.json")
 HASH_REGISTRY_FILE = Path("data/registry/.hash_registry_hsk.json")
 COVERAGE_REPORT_FILE = Path("data/registry/hsk_coverage_report.json")
